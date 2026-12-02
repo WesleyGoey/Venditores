@@ -84,6 +84,52 @@ class VendorReviewController extends Controller
         return back()->with('success', 'Review deleted.');
     }
 
+    /**
+     * Review one order: a vendor the user chose for one of their completed events. One review per order,
+     * saving again edits it, and ordering the same vendor for another event allows another review.
+     */
+    public function storeForOrder(Request $request, Quote $quote): RedirectResponse
+    {
+        $user = $request->user();
+        abort_if($user->is_admin || $user->is_vendor, 403, 'Admins and vendors cannot review vendors.');
+        abort_unless($this->isCompletedOrderOf($user, $quote), 403, 'You can only review a vendor you chose for a completed event.');
+
+        $data = $request->validate([
+            'rating' => ['required', 'integer', 'between:1,5'],
+            'comment' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $key = VendorReview::keyFor($quote->vendor_name);
+        $recommended = $this->recommendedNamed($key);
+
+        VendorReview::updateOrCreate(['quote_id' => $quote->id], [
+            'user_id' => $user->id,
+            'recommended_vendor_id' => $recommended?->id,
+            'vendor_name' => $recommended ? null : $key,
+            'rating' => $data['rating'],
+            'comment' => $data['comment'] ?? null,
+        ]);
+
+        return back()->with('success', 'Review saved.');
+    }
+
+    public function destroyForOrder(Request $request, Quote $quote): RedirectResponse
+    {
+        VendorReview::query()->where('quote_id', $quote->id)->where('user_id', $request->user()->id)->delete();
+
+        return back()->with('success', 'Review deleted.');
+    }
+
+    private function isCompletedOrderOf(User $user, Quote $quote): bool
+    {
+        $event = $quote->vendorNeed->event;
+
+        // Anyone can type a quote and accept it, so only an event the user marked completed counts as an order.
+        return $quote->status === QuoteStatus::Accepted
+            && $event->user()->is($user)
+            && $event->status === EventStatus::Completed;
+    }
+
     private function hasChosen(User $user, string $key): bool
     {
         return Quote::query()

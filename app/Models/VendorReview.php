@@ -13,6 +13,8 @@ class VendorReview extends Model
 {
     protected $fillable = [
         'user_id',
+        'quote_id',
+        'recommended_vendor_id',
         'vendor_name',
         'rating',
         'comment',
@@ -28,6 +30,14 @@ class VendorReview extends Model
     public function vendor(): BelongsTo
     {
         return $this->belongsTo(RecommendedVendor::class, 'recommended_vendor_id');
+    }
+
+    /**
+     * The order (accepted quote) this review is about. Null for reviews written before reviews were tied to orders.
+     */
+    public function quote(): BelongsTo
+    {
+        return $this->belongsTo(Quote::class);
     }
 
     public function user(): BelongsTo
