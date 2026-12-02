@@ -208,6 +208,12 @@ html {
     scrollbar-gutter: stable;
 }
 
+/* Menus and dialogs lock scrolling and pad the body by the scrollbar width; the gutter above already keeps that room,
+   so the extra margin would shift the page. The extra `html` outranks the rule react-remove-scroll-bar injects. */
+html body[data-scroll-locked] {
+    margin-right: 0 !important;
+}
+
 @supports selector(::-webkit-scrollbar) {
     * {
         scrollbar-width: auto;

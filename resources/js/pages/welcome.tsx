@@ -111,7 +111,10 @@ function Orbs() {
         <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
             <div className="orb absolute -top-40 -left-32 size-[34rem] rounded-full bg-[#F2A860]/55 blur-[2px]" />
             <div className="orb absolute top-1/3 -right-40 size-[38rem] rounded-full bg-[#244CFF]/20 blur-[2px]" style={{ animationDelay: '-6s' }} />
-            <div className="orb absolute -bottom-52 left-1/4 size-[32rem] rounded-full bg-[#D8B98C]/60 blur-[2px]" style={{ animationDelay: '-11s' }} />
+            <div
+                className="orb absolute -bottom-52 left-1/4 size-[32rem] rounded-full bg-[#D8B98C]/60 blur-[2px]"
+                style={{ animationDelay: '-11s' }}
+            />
         </div>
     );
 }
@@ -120,7 +123,7 @@ function StatusMark({ status }: { status: Status }) {
     if (status === 'locked') {
         return (
             <span className="inline-flex items-center gap-2 text-sm font-medium">
-                <span className="flex size-5 items-center justify-center rounded-full bg-foreground text-white">
+                <span className="bg-foreground flex size-5 items-center justify-center rounded-full text-white">
                     <Check className="size-3" strokeWidth={3} />
                 </span>
                 Locked
@@ -130,9 +133,9 @@ function StatusMark({ status }: { status: Status }) {
 
     if (status === 'comparing') {
         return (
-            <span className="inline-flex items-center gap-2 text-sm font-medium text-primary">
-                <span className="flex size-5 items-center justify-center rounded-full border-2 border-primary">
-                    <span className="size-1.5 rounded-full bg-primary" />
+            <span className="text-primary inline-flex items-center gap-2 text-sm font-medium">
+                <span className="border-primary flex size-5 items-center justify-center rounded-full border-2">
+                    <span className="bg-primary size-1.5 rounded-full" />
                 </span>
                 Comparing
             </span>
@@ -156,8 +159,8 @@ function Offers({ need }: { need: Need }) {
         <div className="px-5 pb-6 md:px-8">
             <div className="rounded-2xl border border-white/80 bg-white/50">
                 <p className="text-muted-foreground px-4 pt-3.5 pb-3 text-sm">
-                    Offers for <span className="text-foreground font-semibold">{need.name}</span> against {formatRupiah(need.amount)}. Score = 60% spec
-                    fit + 40% price.
+                    Offers for <span className="text-foreground font-semibold">{need.name}</span> against {formatRupiah(need.amount)}. Score = 60%
+                    spec fit + 40% price.
                 </p>
                 <div
                     className={cn(
@@ -192,11 +195,14 @@ function Offers({ need }: { need: Need }) {
                                     </span>
                                 )}
                                 <span className="text-muted-foreground basis-full text-xs md:hidden">
-                                    Fit {offer.spec}, price {offer.priceScore}, {formatRupiah(Math.abs(difference))} {difference > 0 ? 'over' : 'under'}
+                                    Fit {offer.spec}, price {offer.priceScore}, {formatRupiah(Math.abs(difference))}{' '}
+                                    {difference > 0 ? 'over' : 'under'}
                                 </span>
                             </span>
                             <span className="text-right tabular-nums">{formatRupiah(offer.price)}</span>
-                            <span className={cn('hidden text-right tabular-nums md:block', difference > 0 ? 'text-[#B42318]' : 'text-muted-foreground')}>
+                            <span
+                                className={cn('hidden text-right tabular-nums md:block', difference > 0 ? 'text-[#B42318]' : 'text-muted-foreground')}
+                            >
                                 {formatRupiah(Math.abs(difference))} {difference > 0 ? 'over' : 'under'}
                             </span>
                             <span className="hidden text-right tabular-nums md:block">{offer.spec}</span>
@@ -283,7 +289,11 @@ function SplitBar({ className }: { className?: string }) {
     return (
         <div className={cn('flex h-3 w-full gap-0.5 overflow-hidden rounded-full', className)} aria-hidden>
             {needs.map((need) => (
-                <span key={need.name} className="budget-split h-full first:rounded-l-full last:rounded-r-full" style={{ width: `${(need.amount / BUDGET) * 100}%`, background: need.tone }} />
+                <span
+                    key={need.name}
+                    className="budget-split h-full first:rounded-l-full last:rounded-r-full"
+                    style={{ width: `${(need.amount / BUDGET) * 100}%`, background: need.tone }}
+                />
             ))}
         </div>
     );
@@ -419,7 +429,13 @@ function Sheet() {
                 </div>
 
                 {needs.map((need, index) => (
-                    <NeedRow key={need.name} need={need} index={index} open={open === index} onToggle={() => setOpen(open === index ? null : index)} />
+                    <NeedRow
+                        key={need.name}
+                        need={need}
+                        index={index}
+                        open={open === index}
+                        onToggle={() => setOpen(open === index ? null : index)}
+                    />
                 ))}
 
                 <div className={cn(rowGrid, 'border-foreground/60 border-t-2 bg-white/40 px-5 py-4 md:px-8')}>
@@ -555,7 +571,10 @@ export default function Welcome() {
         <>
             <Head title="Home" />
 
-            <div className="grain relative min-h-screen overflow-x-clip selection:bg-primary selection:text-white" style={{ scrollBehavior: 'smooth' }}>
+            <div
+                className="grain selection:bg-primary relative min-h-screen overflow-x-clip selection:text-white"
+                style={{ scrollBehavior: 'smooth' }}
+            >
                 <Orbs />
 
                 <div className="mx-auto max-w-6xl px-4 sm:px-6">
@@ -569,9 +588,14 @@ export default function Welcome() {
                                 <a
                                     key={link.href}
                                     href={link.href}
-                                    className={`hover:text-foreground hover:bg-foreground/[0.07] rounded-full px-4 py-1.5 transition-colors ${focusRing}`}
+                                    className={`group hover:text-foreground hover:bg-foreground/[0.07] relative rounded-full px-4 py-1.5 transition-colors ${focusRing}`}
                                 >
                                     {link.label}
+                                    {/* Same underline as the app navbar, shown on hover since these links have no current page. */}
+                                    <span
+                                        aria-hidden
+                                        className="bg-foreground absolute inset-x-4 -bottom-0.5 h-0.5 rounded-full opacity-0 transition-opacity group-hover:opacity-100"
+                                    />
                                 </a>
                             ))}
                         </nav>
@@ -582,7 +606,10 @@ export default function Welcome() {
                                 </Link>
                             ) : (
                                 <>
-                                    <Link href={route('login')} className={`hover:bg-foreground/[0.07] rounded-full px-4 py-1.5 transition-colors ${focusRing}`}>
+                                    <Link
+                                        href={route('login')}
+                                        className={`hover:bg-foreground/[0.07] rounded-full px-4 py-1.5 transition-colors ${focusRing}`}
+                                    >
                                         Log in
                                     </Link>
                                     <Link href={route('register')} className={`${primaryButton} px-4 py-1.5`}>

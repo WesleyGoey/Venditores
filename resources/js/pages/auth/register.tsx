@@ -17,7 +17,7 @@ type RegisterForm = {
     email: string;
     password: string;
     password_confirmation: string;
-}
+};
 
 export default function Register() {
     const { data, setData, post, processing, errors, reset } = useForm<RegisterForm>({
@@ -76,7 +76,7 @@ export default function Register() {
                     {data.account_type === 'vendor' && (
                         <div className="grid gap-2">
                             <Label htmlFor="company_name" required>
-                                Company name
+                                Vendor name
                             </Label>
                             <Input
                                 id="company_name"
@@ -87,7 +87,7 @@ export default function Register() {
                                 value={data.company_name}
                                 onChange={(e) => setData('company_name', e.target.value)}
                                 disabled={processing}
-                                placeholder="Company or brand name"
+                                placeholder="The name committees will see"
                             />
                             <InputError message={errors.company_name} />
                         </div>

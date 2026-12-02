@@ -11,7 +11,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -64,31 +63,6 @@ class VendorController extends Controller
         ])->save();
 
         return back()->with('success', $data['status'] === VendorStatus::Approved->value ? 'Vendor approved. Users see it now.' : 'Vendor rejected. The owner sees your note.');
-    }
-
-    /**
-     * The admin hands a vendor to a vendor account, so its owner can read the reviews and edit it. An empty email
-     * takes the owner away again. The vendor account asks the admin outside the app, which is the proof of ownership.
-     */
-    public function assignOwner(Request $request, RecommendedVendor $vendor): RedirectResponse
-    {
-        $email = mb_strtolower(trim((string) $request->validate(['email' => ['nullable', 'string', 'email', 'max:255']])['email']));
-
-        if ($email === '') {
-            $vendor->forceFill(['user_id' => null])->save();
-
-            return back()->with('success', 'The vendor is managed by the admin again.');
-        }
-
-        $owner = User::query()->where('email', $email)->where('is_vendor', true)->first();
-
-        if ($owner === null) {
-            throw ValidationException::withMessages(['email' => 'No vendor account has this email.']);
-        }
-
-        $vendor->forceFill(['user_id' => $owner->id])->save();
-
-        return back()->with('success', "The vendor now belongs to {$owner->displayName()}.");
     }
 
     public function update(RecommendedVendorRequest $request, RecommendedVendor $vendor): RedirectResponse

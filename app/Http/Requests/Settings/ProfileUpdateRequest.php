@@ -31,4 +31,12 @@ class ProfileUpdateRequest extends FormRequest
             ],
         ];
     }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return ['company_name' => 'vendor name'];
+    }
 }

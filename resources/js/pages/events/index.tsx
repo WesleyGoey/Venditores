@@ -154,18 +154,21 @@ export default function EventsIndex({ events }: { events: EventListItem[] }) {
                                         className={`grid gap-x-6 gap-y-2 px-5 py-4 transition-colors hover:bg-white/50 md:items-center ${rowGrid}`}
                                     >
                                         <span className="min-w-0">
-                                            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                                <span className="leading-snug font-semibold">{event.name}</span>
-                                                {event.status !== 'completed' && event.risk_level !== 'low' && <RiskBadge level={event.risk_level} />}
-                                            </span>
+                                            <span className="block leading-snug font-semibold">{event.name}</span>
                                             {event.location && <span className="text-muted-foreground block truncate text-xs">{event.location}</span>}
+                                        </span>
+                                        {/* The deadline flag sits with the date it is about; its tooltip says what the level means. */}
+                                        <span className="space-y-1">
+                                            <span className="block text-sm tabular-nums">{formatDate(event.event_date)}</span>
                                             {event.status !== 'completed' && event.risk_level !== 'low' && (
-                                                <span className="text-muted-foreground mt-0.5 block text-xs">
-                                                    {riskReason(event.risk_level, event.days_remaining)}
+                                                <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                                    <RiskBadge level={event.risk_level} />
+                                                    <span className="text-muted-foreground text-xs">
+                                                        {riskReason(event.risk_level, event.days_remaining)}
+                                                    </span>
                                                 </span>
                                             )}
                                         </span>
-                                        <span className="text-sm tabular-nums">{formatDate(event.event_date)}</span>
                                         <span className="min-w-0 space-y-1.5">
                                             <span className="flex items-baseline justify-between gap-2 text-sm">
                                                 <span className="font-semibold tabular-nums">{formatRupiah(event.total_budget)}</span>

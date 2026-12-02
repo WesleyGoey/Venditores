@@ -4,7 +4,6 @@ import { RatingSummary } from '@/components/star-rating';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import VendorFormDialog from '@/components/vendor-form-dialog';
-import VendorOwnerDialog from '@/components/vendor-owner-dialog';
 import VendorRejectDialog from '@/components/vendor-reject-dialog';
 import VendorReviewsDialog from '@/components/vendor-reviews-dialog';
 import AppLayout from '@/layouts/app-layout';
@@ -260,7 +259,9 @@ export default function VendorsIndex({ vendors, pendingVendors }: VendorsIndexPr
                                         <VendorReviewsDialog key={`${vendor.id}-${vendor.reviews_count}`} vendor={vendor} />
                                         {isAdmin && (
                                             <>
-                                                <VendorOwnerDialog vendorId={vendor.id} vendorName={vendor.name} owner={vendor.owner} />
+                                                <span className="text-muted-foreground min-w-0 truncate px-3 text-sm">
+                                                    {vendor.owner ? `Managed by ${vendor.owner}` : 'Added by admin'}
+                                                </span>
                                                 <div className="ml-auto flex shrink-0 items-center gap-1">
                                                     <VendorFormDialog
                                                         vendor={vendor}

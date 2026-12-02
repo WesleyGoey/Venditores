@@ -98,14 +98,20 @@ export function AppTopbar() {
                                 prefetch
                                 aria-current={current ? 'page' : undefined}
                                 className={cn(
-                                    'relative rounded-lg px-3 py-2 transition-colors',
+                                    'group relative rounded-lg px-3 py-2 transition-colors',
                                     current
                                         ? 'text-foreground font-semibold'
                                         : 'text-muted-foreground hover:text-foreground hover:bg-foreground/[0.07]',
                                 )}
                             >
                                 {item.title}
-                                {current && <span aria-hidden className="bg-foreground absolute inset-x-3 -bottom-0.5 h-0.5 rounded-full" />}
+                                <span
+                                    aria-hidden
+                                    className={cn(
+                                        'bg-foreground absolute inset-x-3 -bottom-0.5 h-0.5 rounded-full transition-opacity',
+                                        current ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
+                                    )}
+                                />
                             </Link>
                         );
                     })}

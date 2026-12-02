@@ -10,7 +10,6 @@ import { useForm } from '@inertiajs/react';
 import { Check, FileText, LoaderCircle } from 'lucide-react';
 import { ChangeEvent, FormEventHandler, useState } from 'react';
 
-
 /** A vendor need read from the proposal. It is only created when the event is. */
 type ReadNeed = {
     category: string;
@@ -18,7 +17,6 @@ type ReadNeed = {
     allocation_percentage: number;
     is_vital: boolean;
 };
-
 
 type EventFormData = {
     name: string;
@@ -34,7 +32,6 @@ type EventFormData = {
     _method?: 'put';
 };
 
-
 interface EventFormProps {
     initialValues?: Partial<Omit<EventFormData, 'proposal'>>;
     currentProposalName?: string | null;
@@ -42,7 +39,6 @@ interface EventFormProps {
     submitLabel: string;
     isUpdate?: boolean;
 }
-
 
 export default function EventForm({ initialValues = {}, currentProposalName, submitUrl, submitLabel, isUpdate = false }: EventFormProps) {
     const { data, setData, post, processing, errors, progress } = useForm<EventFormData>({
@@ -59,10 +55,8 @@ export default function EventForm({ initialValues = {}, currentProposalName, sub
         ...(isUpdate ? { _method: 'put' as const } : {}),
     });
 
-
     const [reading, setReading] = useState(false);
     const [readResult, setReadResult] = useState<{ ok: boolean; text: string } | null>(null);
-
 
     // Picking a PDF on the create form reads it and fills in the empty fields.
     const chooseProposal = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -71,19 +65,15 @@ export default function EventForm({ initialValues = {}, currentProposalName, sub
         setData((current) => ({ ...current, proposal: file, summary: '', scale: '', estimated_attendees: '', vendor_needs: [] }));
         setReadResult(null);
 
-
         if (isUpdate || file === null) {
             return;
         }
 
-
         setReading(true);
-
 
         try {
             const body = new FormData();
             body.append('proposal', file);
-
 
             const response = await fetch(route('events.extract'), {
                 method: 'POST',
@@ -92,17 +82,14 @@ export default function EventForm({ initialValues = {}, currentProposalName, sub
             });
             const found = await response.json().catch(() => ({}));
 
-
             if (!response.ok) {
                 setReadResult({
                     ok: false,
                     text: found.errors?.proposal?.[0] ?? found.message ?? 'Could not read the proposal. Fill in the details yourself.',
                 });
 
-
                 return;
             }
-
 
             // Only fill what is still empty, so anything already typed stays.
             setData((current) => ({
@@ -132,15 +119,12 @@ export default function EventForm({ initialValues = {}, currentProposalName, sub
         }
     };
 
-
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
-
 
         // Files can only be sent with POST, so updates spoof the PUT method.
         post(submitUrl, { forceFormData: true });
     };
-
 
     return (
         <form onSubmit={submit} className="max-w-2xl space-y-6">
@@ -173,8 +157,7 @@ export default function EventForm({ initialValues = {}, currentProposalName, sub
                 <InputError message={errors.proposal} />
             </div>
 
-
-            <div className="grid gap-2">
+            <div className="grid content-start gap-2">
                 <Label htmlFor="name" required>
                     Event name
                 </Label>
@@ -188,9 +171,8 @@ export default function EventForm({ initialValues = {}, currentProposalName, sub
                 <InputError message={errors.name} />
             </div>
 
-
             <div className="grid gap-6 sm:grid-cols-2">
-                <div className="grid gap-2">
+                <div className="grid content-start gap-2">
                     <Label htmlFor="event_date" required>
                         Date
                     </Label>
@@ -198,16 +180,14 @@ export default function EventForm({ initialValues = {}, currentProposalName, sub
                     <InputError message={errors.event_date} />
                 </div>
 
-
-                <div className="grid gap-2">
+                <div className="grid content-start gap-2">
                     <Label htmlFor="location">Location</Label>
                     <Input id="location" value={data.location} onChange={(e) => setData('location', e.target.value)} placeholder="e.g. Surabaya" />
                     <InputError message={errors.location} />
                 </div>
             </div>
 
-
-            <div className="grid gap-2">
+            <div className="grid content-start gap-2">
                 <Label htmlFor="total_budget" required>
                     Total budget (Rp)
                 </Label>
@@ -226,8 +206,7 @@ export default function EventForm({ initialValues = {}, currentProposalName, sub
                 <InputError message={errors.total_budget} />
             </div>
 
-
-            <div className="grid gap-2">
+            <div className="grid content-start gap-2">
                 <Label htmlFor="description">Description</Label>
                 <Textarea
                     id="description"
@@ -238,7 +217,6 @@ export default function EventForm({ initialValues = {}, currentProposalName, sub
                 />
                 <InputError message={errors.description} />
             </div>
-
 
             {data.vendor_needs.length > 0 && (
                 <section className="sheet rounded-2xl" aria-labelledby="read-needs">
@@ -264,7 +242,6 @@ export default function EventForm({ initialValues = {}, currentProposalName, sub
                     </ul>
                 </section>
             )}
-
 
             <Button disabled={processing || reading}>
                 {(processing || reading) && <LoaderCircle className="size-4 animate-spin" />}

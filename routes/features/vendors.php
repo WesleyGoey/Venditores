@@ -12,7 +12,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('vendors/{vendor}', [VendorController::class, 'update'])->name('vendors.update');
         Route::delete('vendors/{vendor}', [VendorController::class, 'destroy'])->name('vendors.destroy');
         Route::patch('vendors/{vendor}/status', [VendorController::class, 'review'])->name('vendors.status.update');
-        Route::patch('vendors/{vendor}/owner', [VendorController::class, 'assignOwner'])->name('vendors.owner.update');
     });
 
     // Vendor accounts list their own menus; the admin approves each one.

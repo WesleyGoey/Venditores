@@ -37,7 +37,7 @@ class RegisteredUserController extends Controller
             'email' => 'required|string|lowercase|email|max:255|unique:'.User::class,
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
             'account_type' => ['nullable', 'in:user,vendor'],
-        ]);
+        ], attributes: ['company_name' => 'vendor name']);
 
         // Supabase stores the real password and emails the confirmation link.
         $supabaseId = $supabase->signUp($request->email, $request->password, $request->name);

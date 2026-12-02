@@ -37,50 +37,47 @@ export default function DeleteUser() {
                 title="Delete account"
                 description="Removes your login, every event with its vendor needs and quotes, and the vendor reviews you wrote. It cannot be undone."
             />
-            <div className="border-destructive/30 space-y-4 rounded-lg border p-6">
-                <Dialog>
-                    <DialogTrigger asChild>
-                        <Button variant="destructive" size="lg">
-                            Delete account
-                        </Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                        <DialogTitle>Delete your account for good?</DialogTitle>
-                        <DialogDescription>
-                            Your events, vendor needs, quotes and reviews are deleted with it, and you will be logged out. Type your password to
-                            confirm.
-                        </DialogDescription>
-                        <form className="space-y-6" onSubmit={deleteUser}>
-                            <div className="grid gap-2">
-                                <Label htmlFor="password">Password</Label>
+            <Dialog>
+                <DialogTrigger asChild>
+                    <Button variant="destructive" size="lg">
+                        Delete account
+                    </Button>
+                </DialogTrigger>
+                <DialogContent>
+                    <DialogTitle>Delete your account for good?</DialogTitle>
+                    <DialogDescription>
+                        Your events, vendor needs, quotes and reviews are deleted with it, and you will be logged out. Type your password to confirm.
+                    </DialogDescription>
+                    <form className="space-y-6" onSubmit={deleteUser}>
+                        <div className="grid gap-2">
+                            <Label htmlFor="password">Password</Label>
 
-                                <PasswordInput
-                                    id="password"
-                                    name="password"
-                                    ref={passwordInput}
-                                    value={data.password}
-                                    onChange={(e) => setData('password', e.target.value)}
-                                    autoComplete="current-password"
-                                />
+                            <PasswordInput
+                                id="password"
+                                name="password"
+                                ref={passwordInput}
+                                value={data.password}
+                                onChange={(e) => setData('password', e.target.value)}
+                                autoComplete="current-password"
+                            />
 
-                                <InputError message={errors.password} />
-                            </div>
+                            <InputError message={errors.password} />
+                        </div>
 
-                            <DialogFooter>
-                                <DialogClose asChild>
-                                    <Button variant="secondary" onClick={closeModal}>
-                                        Cancel
-                                    </Button>
-                                </DialogClose>
-
-                                <Button variant="destructive" disabled={processing} asChild>
-                                    <button type="submit">Delete my account</button>
+                        <DialogFooter>
+                            <DialogClose asChild>
+                                <Button variant="secondary" onClick={closeModal}>
+                                    Cancel
                                 </Button>
-                            </DialogFooter>
-                        </form>
-                    </DialogContent>
-                </Dialog>
-            </div>
+                            </DialogClose>
+
+                            <Button variant="destructive" disabled={processing} asChild>
+                                <button type="submit">Delete my account</button>
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

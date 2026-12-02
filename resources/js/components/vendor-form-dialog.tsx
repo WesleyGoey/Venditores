@@ -54,7 +54,6 @@ export default function VendorFormDialog({ vendor, mine = false, trigger }: { ve
             onSuccess: () => {
                 setOpen(false);
 
-
                 if (!isEditing) {
                     reset();
                 }
@@ -88,14 +87,14 @@ export default function VendorFormDialog({ vendor, mine = false, trigger }: { ve
                 </DialogHeader>
                 <form onSubmit={submit} className="space-y-4">
                     <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="grid gap-2">
+                        <div className="grid content-start gap-2">
                             <Label htmlFor="vendor-name" required>
                                 {mine ? 'Menu name' : 'Name'}
                             </Label>
                             <Input id="vendor-name" value={data.name} onChange={(e) => setData('name', e.target.value)} required />
                             <InputError message={errors.name} />
                         </div>
-                        <div className="grid gap-2">
+                        <div className="grid content-start gap-2">
                             <Label htmlFor="vendor-category" required>
                                 Category
                             </Label>
@@ -120,7 +119,7 @@ export default function VendorFormDialog({ vendor, mine = false, trigger }: { ve
                             <InputError message={errors.category} />
                         </div>
                     </div>
-                    <div className="grid gap-2">
+                    <div className="grid content-start gap-2">
                         <Label htmlFor="vendor-description">{mine ? 'Description' : 'What they offer'}</Label>
                         <Textarea
                             id="vendor-description"
@@ -131,7 +130,7 @@ export default function VendorFormDialog({ vendor, mine = false, trigger }: { ve
                         <InputError message={errors.description} />
                     </div>
                     <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="grid gap-2">
+                        <div className="grid content-start gap-2">
                             <Label htmlFor="vendor-contact">Contact</Label>
                             <Input
                                 id="vendor-contact"
@@ -141,7 +140,7 @@ export default function VendorFormDialog({ vendor, mine = false, trigger }: { ve
                             />
                             <InputError message={errors.contact} />
                         </div>
-                        <div className="grid gap-2">
+                        <div className="grid content-start gap-2">
                             <Label htmlFor="vendor-website">Social media or website</Label>
                             <Input
                                 id="vendor-website"
@@ -154,7 +153,7 @@ export default function VendorFormDialog({ vendor, mine = false, trigger }: { ve
                         </div>
                     </div>
                     <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="grid gap-2">
+                        <div className="grid content-start gap-2">
                             <Label htmlFor="vendor-price">Price per unit (Rp)</Label>
                             <Input
                                 id="vendor-price"
@@ -165,11 +164,13 @@ export default function VendorFormDialog({ vendor, mine = false, trigger }: { ve
                                 onChange={(e) => setData('price_estimate', e.target.value)}
                             />
                             {data.price_estimate !== '' && (
-                                <p className="text-muted-foreground text-xs">{formatUnitPrice(Number(data.price_estimate), data.unit.trim() || null)}</p>
+                                <p className="text-muted-foreground text-xs">
+                                    {formatUnitPrice(Number(data.price_estimate), data.unit.trim() || null)}
+                                </p>
                             )}
                             <InputError message={errors.price_estimate} />
                         </div>
-                        <div className="grid gap-2">
+                        <div className="grid content-start gap-2">
                             <Label htmlFor="vendor-unit" required={data.price_estimate !== ''}>
                                 Unit
                             </Label>
@@ -185,9 +186,7 @@ export default function VendorFormDialog({ vendor, mine = false, trigger }: { ve
                         </div>
                     </div>
                     <DialogFooter>
-                        <Button disabled={processing}>
-                            {isEditing ? (mine ? 'Save and send to admin' : 'Save') : 'Send to admin'}
-                        </Button>
+                        <Button disabled={processing}>{isEditing ? (mine ? 'Save and send to admin' : 'Save') : 'Send to admin'}</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>

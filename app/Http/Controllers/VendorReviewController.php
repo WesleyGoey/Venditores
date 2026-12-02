@@ -35,7 +35,8 @@ class VendorReviewController extends Controller
 
     public function destroy(Request $request, RecommendedVendor $vendor): RedirectResponse
     {
-        $vendor->reviews()->where('user_id', $request->user()->id)->delete();
+        // Deleted one by one so each fires its model event, which pings open browsers.
+        $vendor->reviews()->where('user_id', $request->user()->id)->get()->each->delete();
 
         return back()->with('success', 'Review deleted.');
     }
@@ -79,7 +80,8 @@ class VendorReviewController extends Controller
             ->where(fn ($query) => $recommended
                 ? $query->where('recommended_vendor_id', $recommended->id)
                 : $query->where('vendor_name', $key))
-            ->delete();
+            ->get()
+            ->each->delete();
 
         return back()->with('success', 'Review deleted.');
     }
@@ -115,7 +117,7 @@ class VendorReviewController extends Controller
 
     public function destroyForOrder(Request $request, Quote $quote): RedirectResponse
     {
-        VendorReview::query()->where('quote_id', $quote->id)->where('user_id', $request->user()->id)->delete();
+        VendorReview::query()->where('quote_id', $quote->id)->where('user_id', $request->user()->id)->first()?->delete();
 
         return back()->with('success', 'Review deleted.');
     }

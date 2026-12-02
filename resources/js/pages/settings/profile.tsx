@@ -3,7 +3,6 @@ import { Transition } from '@headlessui/react';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
 
-
 import DeleteUser from '@/components/delete-user';
 import HeadingSmall from '@/components/heading-small';
 import InputError from '@/components/input-error';
@@ -13,10 +12,8 @@ import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 
-
 export default function Profile({ mustVerifyEmail, status }: { mustVerifyEmail: boolean; status?: string }) {
     const { auth } = usePage<SharedData>().props;
-
 
     const { data, setData, patch, errors, processing, recentlySuccessful } = useForm({
         name: auth.user.name,
@@ -25,19 +22,15 @@ export default function Profile({ mustVerifyEmail, status }: { mustVerifyEmail: 
         ...(auth.user.is_vendor ? { company_name: auth.user.company_name ?? '' } : {}),
     });
 
-
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
-
 
         patch(route('profile.update'));
     };
 
-
     return (
         <AppLayout>
             <Head title="Profile settings" />
-
 
             <SettingsLayout>
                 <div className="space-y-6">
@@ -50,12 +43,11 @@ export default function Profile({ mustVerifyEmail, status }: { mustVerifyEmail: 
                         }
                     />
 
-
                     <form onSubmit={submit} className="space-y-6">
                         {auth.user.is_vendor && (
                             <div className="grid gap-2">
                                 <Label htmlFor="company_name" required>
-                                    Company name
+                                    Vendor name
                                 </Label>
                                 <Input
                                     id="company_name"
@@ -64,7 +56,7 @@ export default function Profile({ mustVerifyEmail, status }: { mustVerifyEmail: 
                                     onChange={(e) => setData('company_name', e.target.value)}
                                     required
                                     autoComplete="organization"
-                                    placeholder="Company or brand name"
+                                    placeholder="The name committees will see"
                                 />
                                 <InputError className="mt-2" message={errors.company_name} />
                             </div>
@@ -74,7 +66,6 @@ export default function Profile({ mustVerifyEmail, status }: { mustVerifyEmail: 
                             <Label htmlFor="name" required>
                                 Name
                             </Label>
-
 
                             <Input
                                 id="name"
@@ -86,16 +77,13 @@ export default function Profile({ mustVerifyEmail, status }: { mustVerifyEmail: 
                                 placeholder="Full name"
                             />
 
-
                             <InputError className="mt-2" message={errors.name} />
                         </div>
-
 
                         <div className="grid gap-2">
                             <Label htmlFor="email" required>
                                 Email address
                             </Label>
-
 
                             <Input
                                 id="email"
@@ -108,7 +96,6 @@ export default function Profile({ mustVerifyEmail, status }: { mustVerifyEmail: 
                                 placeholder="Email address"
                             />
 
-
                             <InputError className="mt-2" message={errors.email} />
                             {status === 'email-change-sent' && (
                                 <p className="text-primary text-sm font-medium">
@@ -116,7 +103,6 @@ export default function Profile({ mustVerifyEmail, status }: { mustVerifyEmail: 
                                 </p>
                             )}
                         </div>
-
 
                         {mustVerifyEmail && auth.user.email_verified_at === null && (
                             <div>
@@ -132,7 +118,6 @@ export default function Profile({ mustVerifyEmail, status }: { mustVerifyEmail: 
                                     </Link>
                                 </p>
 
-
                                 {status === 'verification-link-sent' && (
                                     <div className="mt-2 text-sm font-medium text-green-600">
                                         A new verification link has been sent to your email address.
@@ -141,10 +126,8 @@ export default function Profile({ mustVerifyEmail, status }: { mustVerifyEmail: 
                             </div>
                         )}
 
-
                         <div className="flex items-center gap-4">
                             <Button disabled={processing}>Save</Button>
-
 
                             <Transition
                                 show={recentlySuccessful}
@@ -158,7 +141,6 @@ export default function Profile({ mustVerifyEmail, status }: { mustVerifyEmail: 
                         </div>
                     </form>
                 </div>
-
 
                 <DeleteUser />
             </SettingsLayout>

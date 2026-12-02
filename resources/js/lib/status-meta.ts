@@ -52,7 +52,7 @@ export const riskMeta: Record<RiskLevel, StatusMeta> = {
     low: { label: 'On track', description: 'More than 60 days to the event.', mark: 'dash' },
 };
 
-/** Why an event got its deadline level, in one sentence, so the badge never stands alone. */
+/** Why an event got its deadline level. What each level means is in the badge's tooltip. */
 export function riskReason(level: RiskLevel, daysRemaining: number): string {
     const left = formatDaysRemaining(daysRemaining);
 
@@ -60,10 +60,8 @@ export function riskReason(level: RiskLevel, daysRemaining: number): string {
         case 'passed':
             return `${left}. Mark it completed or change the date.`;
         case 'urgent':
-            return `${left}. Urgent means ${URGENT_WITHIN_DAYS} days or less to the event.`;
         case 'warning':
-            return `${left}. Warning means ${WARNING_WITHIN_DAYS} days or less to the event.`;
         case 'low':
-            return `${left}. On track: more than ${WARNING_WITHIN_DAYS} days to the event.`;
+            return `${left}.`;
     }
 }

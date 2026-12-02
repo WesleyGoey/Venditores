@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\EventStatus;
 use App\Models\Event;
 use App\Models\Quote;
 use App\Models\RecommendedVendor;
@@ -119,6 +120,20 @@ describe('what triggers a ping', function () {
         app(RealtimeNotifier::class)->flush();
 
         expect(broadcastTopics())->toBe([[topicFor('vendors')]]);
+    });
+
+    test('deleting a review from history pings everyone too', function () {
+        $user = User::factory()->create();
+        $event = Event::factory()->for($user)->create(['status' => EventStatus::Completed]);
+        $quote = Quote::factory()->accepted()->for(VendorNeed::factory()->for($event))->create();
+        $this->actingAs($user)->put(route('quotes.review.store', $quote), ['rating' => 4]);
+        app(RealtimeNotifier::class)->flush();
+        Http::fake(['supabase.test/realtime/*' => Http::response('', 202)]);
+
+        $this->actingAs($user)->delete(route('quotes.review.destroy', $quote));
+        app(RealtimeNotifier::class)->flush();
+
+        expect(broadcastTopics())->toContain([topicFor('vendors')]);
     });
 
     test('the ping carries no data', function () {

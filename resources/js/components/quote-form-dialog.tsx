@@ -108,14 +108,14 @@ export default function QuoteFormDialog({ eventId, vendorNeedId, quote, defaults
                 </DialogHeader>
                 <form onSubmit={submit} className="space-y-4">
                     <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="grid gap-2">
+                        <div className="grid content-start gap-2">
                             <Label htmlFor="vendor_name" required>
                                 Vendor name
                             </Label>
                             <Input id="vendor_name" value={data.vendor_name} onChange={(e) => setData('vendor_name', e.target.value)} required />
                             <InputError message={errors.vendor_name} />
                         </div>
-                        <div className="grid gap-2">
+                        <div className="grid content-start gap-2">
                             <Label htmlFor="vendor_contact">Contact</Label>
                             <Input
                                 id="vendor_contact"
@@ -135,7 +135,7 @@ export default function QuoteFormDialog({ eventId, vendorNeedId, quote, defaults
                         </div>
 
                         {mode === 'total' ? (
-                            <div className="grid gap-2">
+                            <div className="grid content-start gap-2">
                                 <Label htmlFor="price">Total price for this whole need (Rupiah)</Label>
                                 <Input
                                     id="price"
@@ -154,7 +154,7 @@ export default function QuoteFormDialog({ eventId, vendorNeedId, quote, defaults
                         ) : (
                             <div className="grid gap-3">
                                 <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3">
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="unit_price">Price per unit (Rupiah)</Label>
                                         <Input
                                             id="unit_price"
@@ -166,7 +166,7 @@ export default function QuoteFormDialog({ eventId, vendorNeedId, quote, defaults
                                             required
                                         />
                                     </div>
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="quantity">How many</Label>
                                         <Input
                                             id="quantity"
@@ -178,7 +178,7 @@ export default function QuoteFormDialog({ eventId, vendorNeedId, quote, defaults
                                             required
                                         />
                                     </div>
-                                    <div className="grid gap-2">
+                                    <div className="grid content-start gap-2">
                                         <Label htmlFor="unit">Unit</Label>
                                         <Input
                                             id="unit"
@@ -201,7 +201,7 @@ export default function QuoteFormDialog({ eventId, vendorNeedId, quote, defaults
                         <InputError message={errors.price} />
                     </fieldset>
 
-                    <div className="grid gap-2">
+                    <div className="grid content-start gap-2">
                         <Label htmlFor="notes">Offer details</Label>
                         <Textarea
                             id="notes"
