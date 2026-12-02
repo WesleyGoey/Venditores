@@ -9,7 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
- * The vendors a vendor account lists. Every save goes back to the admin, so users never see an unchecked change.
+ * The menus a vendor account lists. One account is one vendor, and each menu is listed on its own. Every save goes back to the admin, so users never see an unchecked change.
  */
 class OwnVendorController extends Controller
 {
@@ -17,7 +17,6 @@ class OwnVendorController extends Controller
     {
         $vendor = new RecommendedVendor($request->validated());
         $vendor->forceFill(['user_id' => $request->user()->id, 'status' => VendorStatus::Pending])->save();
-
 
         return back()->with('success', 'Sent to the admin. Users see it once it is approved.');
     }
@@ -37,11 +36,11 @@ class OwnVendorController extends Controller
 
         $vendor->delete();
 
-        return back()->with('success', 'Vendor deleted.');
+        return back()->with('success', 'Menu deleted.');
     }
 
     /**
-     * Someone else's vendor does not exist as far as this account is concerned.
+     * Someone else's menu does not exist as far as this account is concerned.
      */
     private function ownedBy(Request $request, RecommendedVendor $vendor): void
     {

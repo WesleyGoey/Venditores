@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import VendorFormDialog from '@/components/vendor-form-dialog';
 import VendorReviewsDialog from '@/components/vendor-reviews-dialog';
 import AppLayout from '@/layouts/app-layout';
-import { formatRupiah } from '@/lib/format';
+import { formatUnitPrice } from '@/lib/format';
 import { linkLabel } from '@/lib/social';
 import { type RecommendedVendor, type VendorReview, type VendorStatus } from '@/types';
 import { Head, router } from '@inertiajs/react';
@@ -18,27 +18,27 @@ type MyVendor = RecommendedVendor & {
     my_review: null;
 };
 
-/** What a vendor account sees: the vendors it listed, whether the admin approved them, and what committees wrote. */
+/** What a vendor account sees: the menus it listed, whether the admin approved them, and what committees wrote. One account is one vendor. */
 export default function MyVendors({ vendors }: { vendors: MyVendor[] }) {
     const deleteVendor = (vendor: MyVendor) => {
-        if (confirm(`Delete "${vendor.name}" and its reviews?`)) {
+        if (confirm(`Delete the menu "${vendor.name}" and its reviews?`)) {
             router.delete(route('my-vendors.destroy', vendor.id), { preserveScroll: true });
         }
     };
 
     return (
         <AppLayout>
-            <Head title="My vendors" />
+            <Head title="My menu" />
             <Heading
-                title="My vendors"
-                description="List the vendors you run. The admin approves each one before committees see it as recommended. Their reviews show up here."
+                title="My menu"
+                description="List what you sell, each with its price per unit. The admin approves every new or changed menu before committees see it. Their reviews show up here."
             >
                 <VendorFormDialog
                     mine
                     trigger={
                         <Button>
                             <Plus />
-                            Add vendor
+                            Add menu
                         </Button>
                     }
                 />
@@ -46,17 +46,17 @@ export default function MyVendors({ vendors }: { vendors: MyVendor[] }) {
 
             {vendors.length === 0 ? (
                 <div className="sheet rounded-2xl px-6 py-10">
-                    <p className="font-display text-xl font-semibold">You have not listed a vendor yet</p>
+                    <p className="font-display text-xl font-semibold">You have not listed a menu yet</p>
                     <p className="text-muted-foreground mt-1 max-w-md text-sm">
-                        Add your first vendor with its category, a contact and a typical price. After the admin approves it, event committees find it
-                        under recommended vendors.
+                        Add your first menu with its category, a contact, and its price per unit. After the admin approves it, event committees find
+                        it under recommended vendors.
                     </p>
                     <VendorFormDialog
                         mine
                         trigger={
                             <Button className="mt-5">
                                 <Plus />
-                                Add your first vendor
+                                Add your first menu
                             </Button>
                         }
                     />
@@ -70,7 +70,7 @@ export default function MyVendors({ vendors }: { vendors: MyVendor[] }) {
                                 <p className="text-muted-foreground text-xs">{vendor.category}</p>
                                 {vendor.description && <p className="max-w-prose text-sm">{vendor.description}</p>}
                                 <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                                    {vendor.price_estimate !== null && <span>~ {formatRupiah(vendor.price_estimate)}</span>}
+                                    {vendor.price_estimate !== null && <span>{formatUnitPrice(vendor.price_estimate, vendor.unit)}</span>}
                                     {vendor.contact && <span>{vendor.contact}</span>}
                                     {vendor.website && (
                                         <a

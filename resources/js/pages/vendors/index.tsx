@@ -8,13 +8,13 @@ import VendorOwnerDialog from '@/components/vendor-owner-dialog';
 import VendorRejectDialog from '@/components/vendor-reject-dialog';
 import VendorReviewsDialog from '@/components/vendor-reviews-dialog';
 import AppLayout from '@/layouts/app-layout';
-import { formatRupiah } from '@/lib/format';
+import { formatUnitPrice } from '@/lib/format';
 import { linkLabel } from '@/lib/social';
 import { cn } from '@/lib/utils';
 import { sortVendors, vendorSortOptions, type VendorSort } from '@/lib/vendor-sort';
-import { type QuoteStatus, type RecommendedVendor, type SharedData, type VendorReview } from '@/types';
+import { type RecommendedVendor, type SharedData, type VendorReview } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ExternalLink, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { ExternalLink, Pencil, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 type DirectoryVendor = RecommendedVendor & {
@@ -23,20 +23,6 @@ type DirectoryVendor = RecommendedVendor & {
     reviews: VendorReview[];
     my_review: { rating: number; comment: string | null } | null;
 };
-
-interface UserVendor {
-    id: number;
-    name: string;
-    contact: string | null;
-    notes: string | null;
-    price: number;
-    category: string;
-    event: string;
-    user: string;
-    status: QuoteStatus;
-    rating: number | null;
-    reviews_count: number;
-}
 
 /** A vendor a vendor account listed, waiting for the admin. */
 interface PendingVendor {
@@ -47,6 +33,7 @@ interface PendingVendor {
     contact: string | null;
     website: string | null;
     price_estimate: number | null;
+    unit: string | null;
     owner: string | null;
     owner_email: string | null;
     listed_at: string;
@@ -57,38 +44,7 @@ interface PendingVendor {
 interface VendorsIndexProps {
     vendors: DirectoryVendor[];
     /** Only sent to the admin. */
-    userVendors: UserVendor[] | null;
-    /** Only sent to the admin. */
     pendingVendors: PendingVendor[] | null;
-}
-
-/** What the user did with the vendor, in words that help the admin judge it. */
-const outcome: Record<QuoteStatus, string> = {
-    accepted: 'Chosen for the event',
-    pending: 'Still comparing',
-    rejected: 'Declined',
-};
-
-type UserSort = 'name_asc' | 'name_desc' | 'price_asc' | 'price_desc' | 'category';
-
-const userSortOptions: { value: UserSort; label: string }[] = [
-    { value: 'name_asc', label: 'Name: A to Z' },
-    { value: 'name_desc', label: 'Name: Z to A' },
-    { value: 'price_asc', label: 'Price: low to high' },
-    { value: 'price_desc', label: 'Price: high to low' },
-    { value: 'category', label: 'Category' },
-];
-
-function sortUserVendors(items: UserVendor[], sort: UserSort): UserVendor[] {
-    const compare: Record<UserSort, (a: UserVendor, b: UserVendor) => number> = {
-        name_asc: (a, b) => a.name.localeCompare(b.name),
-        name_desc: (a, b) => b.name.localeCompare(a.name),
-        price_asc: (a, b) => a.price - b.price,
-        price_desc: (a, b) => b.price - a.price,
-        category: (a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name),
-    };
-
-    return [...items].sort(compare[sort]);
 }
 
 function matches(query: string, ...fields: (string | null)[]): boolean {
@@ -97,15 +53,14 @@ function matches(query: string, ...fields: (string | null)[]): boolean {
     return needle === '' || fields.some((field) => field?.toLowerCase().includes(needle));
 }
 
-export default function VendorsIndex({ vendors, userVendors, pendingVendors }: VendorsIndexProps) {
+export default function VendorsIndex({ vendors, pendingVendors }: VendorsIndexProps) {
     const { auth, vendorCategories } = usePage<SharedData>().props;
     const isAdmin = auth.user.is_admin;
     // Something waiting for the admin is the first thing to see.
-    const [tab, setTab] = useState<'recommended' | 'users' | 'pending'>(pendingVendors && pendingVendors.length > 0 ? 'pending' : 'recommended');
+    const [tab, setTab] = useState<'recommended' | 'pending'>(pendingVendors && pendingVendors.length > 0 ? 'pending' : 'recommended');
     const [query, setQuery] = useState('');
     const [category, setCategory] = useState('All');
     const [sort, setSort] = useState<VendorSort>('name_asc');
-    const [userSort, setUserSort] = useState<UserSort>('name_asc');
     const categories = useMemo(() => {
         const used = new Set(vendors.map((vendor) => vendor.category));
 
@@ -120,22 +75,11 @@ export default function VendorsIndex({ vendors, userVendors, pendingVendors }: V
             ),
         [vendors, query, category, sort],
     );
-    const shownUserVendors = useMemo(
-        () =>
-            sortUserVendors(
-                (userVendors ?? []).filter((v) => matches(query, v.name, v.category, v.event, v.user)),
-                userSort,
-            ),
-        [userVendors, query, userSort],
-    );
-
     const shownPending = useMemo(() => (pendingVendors ?? []).filter((v) => matches(query, v.name, v.category, v.owner)), [pendingVendors, query]);
 
     const approve = (vendor: PendingVendor) => {
         router.patch(route('vendors.status.update', vendor.id), { status: 'approved' }, { preserveScroll: true });
     };
-
-    const recommendedNames = useMemo(() => new Set(vendors.map((vendor) => vendor.name.trim().toLowerCase())), [vendors]);
 
     const deleteVendor = (vendor: RecommendedVendor) => {
         if (confirm(`Delete "${vendor.name}" and its reviews?`)) {
@@ -150,24 +94,13 @@ export default function VendorsIndex({ vendors, userVendors, pendingVendors }: V
                 title={isAdmin ? 'Recommended vendors' : 'Vendors'}
                 description={
                     isAdmin
-                        ? 'Users see these on every vendor need with the same category. Vendors users typed in themselves are under Added by users.'
-                        : 'Recommended by the admin, with ratings from other committees. Rate the ones you worked with.'
+                        ? 'Vendor accounts list their menus, and you approve each one. Users see the approved ones on every vendor need with the same category.'
+                        : 'Recommended by the admin, with ratings from other committees. To rate a vendor you chose, open History.'
                 }
-            >
-                {isAdmin && (
-                    <VendorFormDialog
-                        trigger={
-                            <Button>
-                                <Plus />
-                                Add vendor
-                            </Button>
-                        }
-                    />
-                )}
-            </Heading>
+            />
             <div className="flex flex-col gap-4">
                 <div className="flex flex-wrap items-center gap-3">
-                    {userVendors !== null && (
+                    {pendingVendors !== null && (
                         <div
                             className="inline-flex rounded-xl border border-white/70 bg-white/40 p-1 text-sm dark:border-white/10 dark:bg-white/5"
                             role="tablist"
@@ -176,7 +109,6 @@ export default function VendorsIndex({ vendors, userVendors, pendingVendors }: V
                                 [
                                     ['pending', `Waiting for approval (${pendingVendors?.length ?? 0})`],
                                     ['recommended', `Recommended (${vendors.length})`],
-                                    ['users', `Added by users (${userVendors.length})`],
                                 ] as const
                             ).map(([value, label]) => (
                                 <button
@@ -199,11 +131,7 @@ export default function VendorsIndex({ vendors, userVendors, pendingVendors }: V
                         <Search className="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
                         <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name or category" className="pl-8" />
                     </div>
-                    {tab === 'recommended' ? (
-                        <SortSelect value={sort} onChange={setSort} options={vendorSortOptions} />
-                    ) : tab === 'users' ? (
-                        <SortSelect value={userSort} onChange={setUserSort} options={userSortOptions} />
-                    ) : null}
+                    {tab === 'recommended' && <SortSelect value={sort} onChange={setSort} options={vendorSortOptions} />}
                 </div>
 
                 {tab === 'recommended' && categories.length > 2 && (
@@ -252,7 +180,7 @@ export default function VendorsIndex({ vendors, userVendors, pendingVendors }: V
                                             )}
                                             {vendor.description && <p className="max-w-prose text-sm">{vendor.description}</p>}
                                             <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                                                {vendor.price_estimate !== null && <span>~ {formatRupiah(vendor.price_estimate)}</span>}
+                                                {vendor.price_estimate !== null && <span>{formatUnitPrice(vendor.price_estimate, vendor.unit)}</span>}
                                                 {vendor.contact && <span>{vendor.contact}</span>}
                                                 {vendor.website && (
                                                     <a
@@ -284,20 +212,10 @@ export default function VendorsIndex({ vendors, userVendors, pendingVendors }: V
                             <div className="sheet rounded-2xl px-6 py-10">
                                 <p className="font-display text-xl font-semibold">No recommended vendors yet</p>
                                 {isAdmin ? (
-                                    <>
-                                        <p className="text-muted-foreground mt-1 max-w-md text-sm">
-                                            Add the vendors you trust. Each one shows up on users' vendor needs with the same category, ready to add
-                                            as a quote.
-                                        </p>
-                                        <VendorFormDialog
-                                            trigger={
-                                                <Button className="mt-5">
-                                                    <Plus />
-                                                    Add the first vendor
-                                                </Button>
-                                            }
-                                        />
-                                    </>
+                                    <p className="text-muted-foreground mt-1 max-w-md text-sm">
+                                        When a vendor account lists a menu, it waits under Waiting for approval. Each one you approve shows up here
+                                        and on users' vendor needs with the same category.
+                                    </p>
                                 ) : (
                                     <p className="text-muted-foreground mt-1 max-w-md text-sm">
                                         The admin has not recommended any vendor yet. To find vendors now, open a vendor need in{' '}
@@ -324,7 +242,7 @@ export default function VendorsIndex({ vendors, userVendors, pendingVendors }: V
                                     </div>
                                     {vendor.description && <p className="text-sm">{vendor.description}</p>}
                                     <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                                        {vendor.price_estimate !== null && <span>~ {formatRupiah(vendor.price_estimate)}</span>}
+                                        {vendor.price_estimate !== null && <span>{formatUnitPrice(vendor.price_estimate, vendor.unit)}</span>}
                                         {vendor.contact && <span>{vendor.contact}</span>}
                                         {vendor.website && (
                                             <a
@@ -338,101 +256,38 @@ export default function VendorsIndex({ vendors, userVendors, pendingVendors }: V
                                             </a>
                                         )}
                                     </div>
-                                    <div className="mt-auto flex items-center gap-1 border-t pt-3">
-                                        <VendorReviewsDialog key={`${vendor.id}-${vendor.my_review?.rating ?? 0}`} vendor={vendor} />
+                                    <div className="mt-auto flex min-w-0 items-center gap-1 border-t pt-3">
+                                        <VendorReviewsDialog key={`${vendor.id}-${vendor.reviews_count}`} vendor={vendor} />
                                         {isAdmin && (
-                                            <div className="ml-auto flex items-center gap-1">
+                                            <>
                                                 <VendorOwnerDialog vendorId={vendor.id} vendorName={vendor.name} owner={vendor.owner} />
-                                                <VendorFormDialog
-                                                    vendor={vendor}
-                                                    trigger={
-                                                        <Button variant="ghost" size="icon" className="size-8" aria-label="Edit vendor">
-                                                            <Pencil className="size-4" />
-                                                        </Button>
-                                                    }
-                                                />
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    className="size-8"
-                                                    aria-label="Delete vendor"
-                                                    onClick={() => deleteVendor(vendor)}
-                                                >
-                                                    <Trash2 className="size-4" />
-                                                </Button>
-                                            </div>
+                                                <div className="ml-auto flex shrink-0 items-center gap-1">
+                                                    <VendorFormDialog
+                                                        vendor={vendor}
+                                                        trigger={
+                                                            <Button variant="ghost" size="icon" className="size-8" aria-label="Edit vendor">
+                                                                <Pencil className="size-4" />
+                                                            </Button>
+                                                        }
+                                                    />
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="size-8"
+                                                        aria-label="Delete vendor"
+                                                        onClick={() => deleteVendor(vendor)}
+                                                    >
+                                                        <Trash2 className="size-4" />
+                                                    </Button>
+                                                </div>
+                                            </>
                                         )}
                                     </div>
                                 </div>
                             ))}
                         </div>
                     )
-                ) : (
-                    <div className="sheet overflow-x-auto rounded-2xl">
-                        {shownUserVendors.length === 0 ? (
-                            <p className="text-muted-foreground px-6 py-10 text-sm">
-                                No user has typed in a vendor of their own yet. They appear here once a user adds a quote by hand or from Find vendors
-                                online.
-                            </p>
-                        ) : (
-                            <table className="w-full min-w-[820px] text-sm">
-                                <thead>
-                                    <tr className="text-muted-foreground border-foreground/10 border-b text-left text-xs">
-                                        <th className="px-4 py-2 font-medium">Vendor</th>
-                                        <th className="px-2 py-2 font-medium">Category</th>
-                                        <th className="px-2 py-2 text-right font-medium">Price</th>
-                                        <th className="px-2 py-2 font-medium">Outcome</th>
-                                        <th className="px-2 py-2 font-medium">Added by</th>
-                                        <th className="px-4 py-2 font-medium">
-                                            <span className="sr-only">Actions</span>
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {shownUserVendors.map((vendor) => (
-                                        <tr key={vendor.id} className="border-foreground/10 border-b last:border-0">
-                                            <td className="px-4 py-3 align-top">
-                                                <p className="font-medium">{vendor.name}</p>
-                                                {vendor.contact && <p className="text-muted-foreground text-xs">{vendor.contact}</p>}
-                                                <RatingSummary rating={vendor.rating} count={vendor.reviews_count} />
-                                            </td>
-                                            <td className="px-2 py-3 align-top">{vendor.category}</td>
-                                            <td className="px-2 py-3 text-right align-top whitespace-nowrap tabular-nums">
-                                                {formatRupiah(vendor.price)}
-                                            </td>
-                                            <td className="px-2 py-3 align-top">{outcome[vendor.status]}</td>
-                                            <td className="px-2 py-3 align-top">
-                                                <p>{vendor.user}</p>
-                                                <p className="text-muted-foreground text-xs">{vendor.event}</p>
-                                            </td>
-                                            <td className="px-4 py-3 text-right align-top">
-                                                {recommendedNames.has(vendor.name.trim().toLowerCase()) ? (
-                                                    <span className="text-muted-foreground text-xs">Already recommended</span>
-                                                ) : (
-                                                    <VendorFormDialog
-                                                        initial={{
-                                                            name: vendor.name,
-                                                            category: vendor.category,
-                                                            description: vendor.notes ?? '',
-                                                            contact: vendor.contact && !/^https?:\/\//i.test(vendor.contact) ? vendor.contact : '',
-                                                            website: vendor.contact && /^https?:\/\//i.test(vendor.contact) ? vendor.contact : '',
-                                                            price_estimate: String(vendor.price),
-                                                        }}
-                                                        trigger={
-                                                            <Button size="sm" variant="outline">
-                                                                Recommend
-                                                            </Button>
-                                                        }
-                                                    />
-                                                )}
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        )}
-                    </div>
-                )}
+                ) : null}
             </div>
         </AppLayout>
     );

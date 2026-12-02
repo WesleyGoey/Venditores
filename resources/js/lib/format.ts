@@ -15,6 +15,13 @@ export function formatRupiah(amount: number | null | undefined): string {
 }
 
 /**
+ * A vendor's price per unit, such as "Rp 25.000 / box". Vendors listed before units existed only have a rough price.
+ */
+export function formatUnitPrice(price: number, unit: string | null): string {
+    return unit ? `${formatRupiah(price)} / ${unit}` : `~ ${formatRupiah(price)}`;
+}
+
+/**
  * Format a "YYYY-MM-DD" date without shifting it through the local timezone.
  */
 export function formatDate(date: string | null | undefined): string {

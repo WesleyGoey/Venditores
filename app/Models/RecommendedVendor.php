@@ -26,6 +26,7 @@ class RecommendedVendor extends Model
         'contact',
         'website',
         'price_estimate',
+        'unit',
     ];
 
     protected function casts(): array
@@ -65,8 +66,8 @@ class RecommendedVendor extends Model
     {
         $needle = mb_strtolower(trim($category));
 
-        $query->where(fn(Builder $match) => $match
-            ->whereRaw('lower(category) like ?', ['%' . $needle . '%'])
+        $query->where(fn (Builder $match) => $match
+            ->whereRaw('lower(category) like ?', ['%'.$needle.'%'])
             ->orWhereRaw("cast(? as text) like '%' || lower(category) || '%'", [$needle]));
     }
 }

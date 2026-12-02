@@ -9,13 +9,14 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 
-$listing = fn(array $overrides = []): array => [
+$listing = fn (array $overrides = []): array => [
     'name' => 'Dapur Nusantara',
     'category' => 'Catering',
     'description' => 'Lunch boxes and buffet.',
     'contact' => '0812-0000-0001',
     'website' => 'https://example.com',
     'price_estimate' => 40_000,
+    'unit' => 'box',
     ...$overrides,
 ];
 
@@ -25,15 +26,19 @@ describe('signing up', function () {
         Http::fake(['supabase.test/auth/v1/signup*' => Http::response(['id' => '7f0c3a4e-1111-4b2c-9d3e-5f6a7b8c9d0e'])]);
 
         $this->post('/register', [
-            'name' => 'Dapur Nusantara',
+            'company_name' => 'Dapur Nusantara',
+            'name' => 'Sari Wulandari',
             'email' => 'dapur@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
             'account_type' => 'vendor',
         ]);
 
-        expect(User::where('email', 'dapur@example.com')->sole()->is_vendor)->toBeTrue();
-        Http::assertSent(fn(Request $request): bool => str_contains($request->url(), 'signup'));
+        expect(User::where('email', 'dapur@example.com')->sole())
+            ->is_vendor->toBeTrue()
+            ->company_name->toBe('Dapur Nusantara')
+            ->displayName()->toBe('Dapur Nusantara');
+        Http::assertSent(fn (Request $request): bool => str_contains($request->url(), 'signup'));
     });
 
     test('an account is a regular user unless it asks to be a vendor', function () {
@@ -48,6 +53,31 @@ describe('signing up', function () {
         ]);
 
         expect(User::where('email', 'member@example.com')->sole()->is_vendor)->toBeFalse();
+    });
+
+    test('a vendor account needs a company name, and a regular account never keeps one', function () {
+        Http::preventStrayRequests();
+        Http::fake(['supabase.test/auth/v1/signup*' => Http::response(['id' => '7f0c3a4e-1111-4b2c-9d3e-5f6a7b8c9d0e'])]);
+
+        $this->post('/register', [
+            'name' => 'Sari Wulandari',
+            'email' => 'dapur@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+            'account_type' => 'vendor',
+        ])->assertSessionHasErrors('company_name');
+
+        $this->post('/register', [
+            'company_name' => 'Not A Company',
+            'name' => 'Committee Member',
+            'email' => 'member@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ]);
+
+        expect(User::where('email', 'member@example.com')->sole())
+            ->company_name->toBeNull()
+            ->displayName()->toBe('Committee Member');
     });
 
     test('an unknown account type is rejected', function () {
@@ -71,7 +101,8 @@ describe('listing a vendor', function () use ($listing) {
 
         $vendor = RecommendedVendor::sole();
         expect($vendor->user_id)->toBe($owner->id)
-            ->and($vendor->status)->toBe(VendorStatus::Pending);
+            ->and($vendor->status)->toBe(VendorStatus::Pending)
+            ->and($vendor->unit)->toBe('box');
     });
 
     test('the status cannot be chosen by the vendor account', function () use ($listing) {
@@ -114,7 +145,7 @@ describe('listing a vendor', function () use ($listing) {
 
         $this->actingAs(User::factory()->create())
             ->get(route('vendors.index'))
-            ->assertInertia(fn(Assert $page) => $page->has('vendors', 0));
+            ->assertInertia(fn (Assert $page) => $page->has('vendors', 0));
     });
 
     test('a vendor account cannot edit or delete another account\'s vendor', function () use ($listing) {
@@ -148,11 +179,11 @@ describe('what users see', function () {
 
         $this->actingAs($user)
             ->get(route('vendors.index'))
-            ->assertInertia(fn(Assert $page) => $page->has('vendors', 1)->where('vendors.0.name', 'Approved Hall'));
+            ->assertInertia(fn (Assert $page) => $page->has('vendors', 1)->where('vendors.0.name', 'Approved Hall'));
 
         $this->actingAs($user)
             ->get(route('events.vendor-needs.show', [$need->event, $need]))
-            ->assertInertia(fn(Assert $page) => $page->has('recommendedVendors', 1)->where('recommendedVendors.0.name', 'Approved Hall'));
+            ->assertInertia(fn (Assert $page) => $page->has('recommendedVendors', 1)->where('recommendedVendors.0.name', 'Approved Hall'));
     });
 
     test('a vendor that is not approved cannot be reviewed', function () {
@@ -193,13 +224,13 @@ describe('the vendor account page', function () {
 
         $this->actingAs($owner)
             ->get(route('vendors.index'))
-            ->assertInertia(fn(Assert $page) => $page
+            ->assertInertia(fn (Assert $page) => $page
                 ->component('vendors/mine')
                 ->has('vendors', 2)
-                ->where('vendors', fn($vendors) => collect($vendors)->pluck('name')->doesntContain('Somebody Else'))
-                ->where('vendors', fn($vendors) => collect($vendors)->firstWhere('name', 'Dapur Nusantara')['rating'] === 4.5)
-                ->where('vendors', fn($vendors) => collect($vendors)->firstWhere('name', 'Dapur Nusantara')['reviews_count'] === 2)
-                ->where('vendors', fn($vendors) => collect($vendors)->contains('admin_note', 'Add a contact.')));
+                ->where('vendors', fn ($vendors) => collect($vendors)->pluck('name')->doesntContain('Somebody Else'))
+                ->where('vendors', fn ($vendors) => collect($vendors)->firstWhere('name', 'Dapur Nusantara')['rating'] === 4.5)
+                ->where('vendors', fn ($vendors) => collect($vendors)->firstWhere('name', 'Dapur Nusantara')['reviews_count'] === 2)
+                ->where('vendors', fn ($vendors) => collect($vendors)->contains('admin_note', 'Add a contact.')));
     });
 });
 
@@ -211,7 +242,7 @@ describe('approval by the admin', function () {
 
         $this->actingAs(User::factory()->admin()->create())
             ->get(route('vendors.index'))
-            ->assertInertia(fn(Assert $page) => $page
+            ->assertInertia(fn (Assert $page) => $page
                 ->has('vendors', 1)
                 ->has('pendingVendors', 1)
                 ->where('pendingVendors.0.id', $waiting->id)
@@ -223,7 +254,7 @@ describe('approval by the admin', function () {
 
         $this->actingAs(User::factory()->create())
             ->get(route('vendors.index'))
-            ->assertInertia(fn(Assert $page) => $page->where('pendingVendors', null));
+            ->assertInertia(fn (Assert $page) => $page->where('pendingVendors', null));
     });
 
     test('approving a vendor shows it to users', function () {
@@ -237,7 +268,7 @@ describe('approval by the admin', function () {
 
         $this->actingAs(User::factory()->create())
             ->get(route('vendors.index'))
-            ->assertInertia(fn(Assert $page) => $page->has('vendors', 1));
+            ->assertInertia(fn (Assert $page) => $page->has('vendors', 1));
     });
 
     test('rejecting needs a reason that the owner can read', function () {
@@ -284,7 +315,7 @@ describe('telling vendors apart', function () {
 
         $this->actingAs(User::factory()->admin()->create())
             ->get(route('vendors.index'))
-            ->assertInertia(fn(Assert $page) => $page
+            ->assertInertia(fn (Assert $page) => $page
                 ->where('pendingVendors.0.name', '  dian catering ')
                 ->where('pendingVendors.0.already_listed', true)
                 ->where('pendingVendors.1.already_listed', false));
@@ -297,13 +328,13 @@ describe('telling vendors apart', function () {
 
         $this->actingAs(User::factory()->admin()->create())
             ->get(route('vendors.index'))
-            ->assertInertia(fn(Assert $page) => $page
-                ->where('vendors', fn($vendors) => collect($vendors)->pluck('owner')->filter()->values()->all() === ['Budi Owner']));
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('vendors', fn ($vendors) => collect($vendors)->pluck('owner')->filter()->values()->all() === ['Budi Owner']));
 
         $this->actingAs(User::factory()->create())
             ->get(route('vendors.index'))
-            ->assertInertia(fn(Assert $page) => $page
-                ->where('vendors', fn($vendors) => collect($vendors)->pluck('owner')->filter()->isEmpty()));
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('vendors', fn ($vendors) => collect($vendors)->pluck('owner')->filter()->isEmpty()));
     });
 
     test('a vendor account never reads the reviews of another vendor that has the same name', function () {
@@ -314,7 +345,7 @@ describe('telling vendors apart', function () {
 
         $this->actingAs($owner)
             ->get(route('vendors.index'))
-            ->assertInertia(fn(Assert $page) => $page
+            ->assertInertia(fn (Assert $page) => $page
                 ->where('vendors.0.reviews_count', 0)
                 ->where('vendors.0.rating', null)
                 ->where('vendors.0.reviews', []));
@@ -334,7 +365,7 @@ describe('handing a vendor to a vendor account', function () {
 
         $this->actingAs($owner)
             ->get(route('vendors.index'))
-            ->assertInertia(fn(Assert $page) => $page->has('vendors', 1)->where('vendors.0.name', 'Dian Catering')->where('vendors.0.status', 'approved'));
+            ->assertInertia(fn (Assert $page) => $page->has('vendors', 1)->where('vendors.0.name', 'Dian Catering')->where('vendors.0.status', 'approved'));
     });
 
     test('only a vendor account can own a vendor', function () {

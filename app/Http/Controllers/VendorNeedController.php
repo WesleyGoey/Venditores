@@ -50,7 +50,7 @@ class VendorNeedController extends Controller
                 ->orderBy('name')
                 ->get()
                 ->map(fn (RecommendedVendor $vendor): array => [
-                    ...$vendor->only(['id', 'name', 'category', 'description', 'contact', 'website', 'price_estimate']),
+                    ...$vendor->only(['id', 'name', 'category', 'description', 'contact', 'website', 'price_estimate', 'unit']),
                     'rating' => $vendor->reviews_avg_rating !== null ? round((float) $vendor->reviews_avg_rating, 1) : null,
                     'reviews_count' => $vendor->reviews_count,
                     'matches_need' => VendorCategories::sameOrRelated($vendor->category, $vendorNeed->category),

@@ -26,7 +26,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
                                 aria-current={current ? 'page' : undefined}
                                 className={cn(
                                     'relative flex min-h-11 items-center rounded-lg px-3 text-sm',
-                                    current ? 'font-semibold' : 'text-muted-foreground hover:text-foreground hover:bg-white/50',
+                                    current ? 'font-semibold' : 'text-muted-foreground hover:text-foreground hover:bg-foreground/[0.07]',
                                 )}
                             >
                                 {current && (

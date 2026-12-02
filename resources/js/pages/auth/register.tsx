@@ -12,6 +12,7 @@ import AuthLayout from '@/layouts/auth-layout';
 
 type RegisterForm = {
     account_type: 'user' | 'vendor';
+    company_name: string;
     name: string;
     email: string;
     password: string;
@@ -21,6 +22,7 @@ type RegisterForm = {
 export default function Register() {
     const { data, setData, post, processing, errors, reset } = useForm<RegisterForm>({
         account_type: 'user',
+        company_name: '',
         name: '',
         email: '',
         password: '',
@@ -45,7 +47,7 @@ export default function Register() {
                             {(
                                 [
                                     ['user', 'Planning an event', 'Find vendors and compare offers'],
-                                    ['vendor', 'A vendor', 'List my vendor and read its reviews'],
+                                    ['vendor', 'A vendor', 'List my menu and read its reviews'],
                                 ] as const
                             ).map(([value, title, hint]) => (
                                 <label
@@ -70,6 +72,26 @@ export default function Register() {
                         </div>
                         <InputError message={errors.account_type} />
                     </fieldset>
+
+                    {data.account_type === 'vendor' && (
+                        <div className="grid gap-2">
+                            <Label htmlFor="company_name" required>
+                                Company name
+                            </Label>
+                            <Input
+                                id="company_name"
+                                type="text"
+                                required
+                                tabIndex={1}
+                                autoComplete="organization"
+                                value={data.company_name}
+                                onChange={(e) => setData('company_name', e.target.value)}
+                                disabled={processing}
+                                placeholder="Company or brand name"
+                            />
+                            <InputError message={errors.company_name} />
+                        </div>
+                    )}
 
                     <div className="grid gap-2">
                         <Label htmlFor="name" required>

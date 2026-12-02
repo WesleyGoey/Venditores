@@ -49,6 +49,25 @@ test('profile name can be updated', function () {
         ->and($user->email_verified_at)->not->toBeNull();
 });
 
+test('only a vendor account has a company name, and it cannot be emptied', function () {
+    $vendor = User::factory()->vendor()->create(['company_name' => 'Dapur Nusantara']);
+    $user = User::factory()->create();
+
+    $this->actingAs($vendor)
+        ->patch('/settings/profile', ['company_name' => 'Dapur Baru', 'name' => $vendor->name, 'email' => $vendor->email])
+        ->assertSessionHasNoErrors();
+    expect($vendor->refresh()->company_name)->toBe('Dapur Baru');
+
+    $this->actingAs($vendor)
+        ->patch('/settings/profile', ['company_name' => '', 'name' => $vendor->name, 'email' => $vendor->email])
+        ->assertSessionHasErrors('company_name');
+
+    $this->actingAs($user)
+        ->patch('/settings/profile', ['company_name' => 'Not A Company', 'name' => $user->name, 'email' => $user->email])
+        ->assertSessionHasErrors('company_name');
+    expect($user->refresh()->company_name)->toBeNull();
+});
+
 test('a new email is sent to Supabase and only changes after confirmation', function () {
     $user = User::factory()->create();
 

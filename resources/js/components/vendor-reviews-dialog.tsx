@@ -19,8 +19,8 @@ export interface ReviewedVendor {
     my_review: { rating: number; comment: string | null } | null;
 }
 
-export default function VendorReviewsDialog({ vendor, canWrite = true }: { vendor: ReviewedVendor; canWrite?: boolean }) {
-    // Admins and vendor accounts read reviews but never write them.
+export default function VendorReviewsDialog({ vendor, canWrite = false }: { vendor: ReviewedVendor; canWrite?: boolean }) {
+    // Reviews are written from History, for vendors chosen in a completed event. Admins and vendor accounts never write them.
     const { is_admin, is_vendor } = usePage<SharedData>().props.auth.user;
     const canReview = !is_admin && !is_vendor && canWrite;
     const byName = vendor.id === undefined;

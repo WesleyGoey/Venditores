@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { formatRupiah } from '@/lib/format';
+import { formatUnitPrice } from '@/lib/format';
 import { type RecommendedVendor, type SharedData } from '@/types';
 import { useForm, usePage } from '@inertiajs/react';
 import { FormEventHandler, ReactNode, useState } from 'react';
@@ -17,34 +17,26 @@ type VendorFormData = {
     contact: string;
     website: string;
     price_estimate: string;
+    unit: string;
 };
 
 /**
- * Add or edit a recommended vendor. initial pre-fills a new one, such as a vendor a user entered.
- * mine is the vendor account's own listing: it saves through its own routes and waits for the admin.
+ * Edit a recommended vendor (the admin), or add and edit a menu (mine: a vendor account, whose every save waits for the admin).
+ * Only vendor accounts add new ones.
  */
-export default function VendorFormDialog({
-    vendor,
-    initial,
-    mine = false,
-    trigger,
-}: {
-    vendor?: RecommendedVendor;
-    initial?: Partial<VendorFormData>;
-    mine?: boolean;
-    trigger: ReactNode;
-}) {
+export default function VendorFormDialog({ vendor, mine = false, trigger }: { vendor?: RecommendedVendor; mine?: boolean; trigger: ReactNode }) {
     const { vendorCategories } = usePage<SharedData>().props;
     const [open, setOpen] = useState(false);
     const isEditing = vendor !== undefined;
 
     const { data, setData, post, patch, processing, errors, reset, clearErrors, setError } = useForm<VendorFormData>({
-        name: vendor?.name ?? initial?.name ?? '',
-        category: vendor?.category ?? initial?.category ?? '',
-        description: vendor?.description ?? initial?.description ?? '',
-        contact: vendor?.contact ?? initial?.contact ?? '',
-        website: vendor?.website ?? initial?.website ?? '',
-        price_estimate: vendor?.price_estimate != null ? String(vendor.price_estimate) : (initial?.price_estimate ?? ''),
+        name: vendor?.name ?? '',
+        category: vendor?.category ?? '',
+        description: vendor?.description ?? '',
+        contact: vendor?.contact ?? '',
+        website: vendor?.website ?? '',
+        price_estimate: vendor?.price_estimate != null ? String(vendor.price_estimate) : '',
+        unit: vendor?.unit ?? '',
     });
 
     const submit: FormEventHandler = (e) => {
@@ -72,7 +64,7 @@ export default function VendorFormDialog({
         if (isEditing) {
             patch(route(mine ? 'my-vendors.update' : 'vendors.update', vendor.id), options);
         } else {
-            post(route(mine ? 'my-vendors.store' : 'vendors.store'), options);
+            post(route('my-vendors.store'), options);
         }
     };
 
@@ -87,10 +79,10 @@ export default function VendorFormDialog({
             <DialogTrigger asChild>{trigger}</DialogTrigger>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>{isEditing ? 'Edit vendor' : 'Add vendor'}</DialogTitle>
+                    <DialogTitle>{mine ? (isEditing ? 'Edit menu' : 'Add menu') : 'Edit vendor'}</DialogTitle>
                     <DialogDescription>
                         {mine
-                            ? 'The admin checks it first. Once approved, committees see it as a recommended vendor on needs with the same category.'
+                            ? 'The admin checks it first. Once approved, committees see it on vendor needs with the same category.'
                             : 'Users see it on vendor needs with the same category.'}
                     </DialogDescription>
                 </DialogHeader>
@@ -98,7 +90,7 @@ export default function VendorFormDialog({
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div className="grid gap-2">
                             <Label htmlFor="vendor-name" required>
-                                Name
+                                {mine ? 'Menu name' : 'Name'}
                             </Label>
                             <Input id="vendor-name" value={data.name} onChange={(e) => setData('name', e.target.value)} required />
                             <InputError message={errors.name} />
@@ -129,7 +121,7 @@ export default function VendorFormDialog({
                         </div>
                     </div>
                     <div className="grid gap-2">
-                        <Label htmlFor="vendor-description">What they offer</Label>
+                        <Label htmlFor="vendor-description">{mine ? 'Description' : 'What they offer'}</Label>
                         <Textarea
                             id="vendor-description"
                             rows={3}
@@ -161,22 +153,40 @@ export default function VendorFormDialog({
                             <InputError message={errors.website} />
                         </div>
                     </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="vendor-price">Typical price (Rp)</Label>
-                        <Input
-                            id="vendor-price"
-                            type="number"
-                            min={0}
-                            step={1}
-                            value={data.price_estimate}
-                            onChange={(e) => setData('price_estimate', e.target.value)}
-                        />
-                        {data.price_estimate !== '' && <p className="text-muted-foreground text-xs">{formatRupiah(Number(data.price_estimate))}</p>}
-                        <InputError message={errors.price_estimate} />
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-2">
+                            <Label htmlFor="vendor-price">Price per unit (Rp)</Label>
+                            <Input
+                                id="vendor-price"
+                                type="number"
+                                min={0}
+                                step={1}
+                                value={data.price_estimate}
+                                onChange={(e) => setData('price_estimate', e.target.value)}
+                            />
+                            {data.price_estimate !== '' && (
+                                <p className="text-muted-foreground text-xs">{formatUnitPrice(Number(data.price_estimate), data.unit.trim() || null)}</p>
+                            )}
+                            <InputError message={errors.price_estimate} />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="vendor-unit" required={data.price_estimate !== ''}>
+                                Unit
+                            </Label>
+                            <Input
+                                id="vendor-unit"
+                                value={data.unit}
+                                onChange={(e) => setData('unit', e.target.value)}
+                                required={data.price_estimate !== ''}
+                                maxLength={50}
+                                placeholder="box, pax, hour"
+                            />
+                            <InputError message={errors.unit} />
+                        </div>
                     </div>
                     <DialogFooter>
                         <Button disabled={processing}>
-                            {isEditing ? (mine ? 'Save and send to admin' : 'Save') : mine ? 'Send to admin' : 'Add vendor'}
+                            {isEditing ? (mine ? 'Save and send to admin' : 'Save') : 'Send to admin'}
                         </Button>
                     </DialogFooter>
                 </form>

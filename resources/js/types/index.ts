@@ -16,6 +16,8 @@ export interface SharedData {
 export interface User {
     id: number;
     name: string;
+    /** Only vendor accounts have one. It is the name others see. */
+    company_name: string | null;
     email: string;
     avatar?: string;
     is_admin: boolean;
@@ -102,7 +104,9 @@ export interface RecommendedVendor {
     description: string | null;
     contact: string | null;
     website: string | null;
+    /** The price per unit. */
     price_estimate: number | null;
+    unit: string | null;
     rating: number | null;
     reviews_count: number;
     /** Only sent on a vendor need page: the category fits that need. */

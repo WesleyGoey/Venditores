@@ -32,8 +32,9 @@ class RegisteredUserController extends Controller
     public function store(Request $request, SupabaseAuth $supabase): RedirectResponse
     {
         $request->validate([
+            'company_name' => ['nullable', 'required_if:account_type,vendor', 'string', 'max:255'],
             'name' => 'required|string|max:255',
-            'email' => 'required|string|lowercase|email|max:255|unique:' . User::class,
+            'email' => 'required|string|lowercase|email|max:255|unique:'.User::class,
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
             'account_type' => ['nullable', 'in:user,vendor'],
         ]);
@@ -41,13 +42,16 @@ class RegisteredUserController extends Controller
         // Supabase stores the real password and emails the confirmation link.
         $supabaseId = $supabase->signUp($request->email, $request->password, $request->name);
 
+        $isVendor = $request->account_type === 'vendor';
+
         $user = User::create([
             'name' => $request->name,
+            'company_name' => $isVendor ? $request->company_name : null,
             'email' => $request->email,
             'password' => Str::random(40),
         ]);
 
-        $user->forceFill(['supabase_id' => $supabaseId, 'is_vendor' => $request->account_type === 'vendor'])->save();
+        $user->forceFill(['supabase_id' => $supabaseId, 'is_vendor' => $isVendor])->save();
 
         Auth::login($user);
 

@@ -18,6 +18,8 @@ class ProfileUpdateRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
+            // Only vendor accounts have a company, and its name is what the navbar shows.
+            'company_name' => [Rule::requiredIf($this->user()->is_vendor), Rule::prohibitedIf(! $this->user()->is_vendor), 'nullable', 'string', 'max:255'],
 
             'email' => [
                 'required',
