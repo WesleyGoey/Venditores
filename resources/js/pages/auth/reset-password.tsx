@@ -3,9 +3,9 @@ import { LoaderCircle } from 'lucide-react';
 import { FormEventHandler, useEffect } from 'react';
 
 import InputError from '@/components/input-error';
+import { PasswordInput } from '@/components/password-input';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AuthLayout from '@/layouts/auth-layout';
 
@@ -13,7 +13,7 @@ type ResetPasswordForm = {
     token: string;
     password: string;
     password_confirmation: string;
-}
+};
 
 export default function ResetPassword() {
     const { data, setData, post, processing, errors, reset } = useForm<ResetPasswordForm>({
@@ -45,10 +45,9 @@ export default function ResetPassword() {
                         <Label htmlFor="password" required>
                             Password
                         </Label>
-                        <Input
+                        <PasswordInput
                             id="password"
                             required
-                            type="password"
                             name="password"
                             autoComplete="new-password"
                             value={data.password}
@@ -64,10 +63,9 @@ export default function ResetPassword() {
                         <Label htmlFor="password_confirmation" required>
                             Confirm password
                         </Label>
-                        <Input
+                        <PasswordInput
                             id="password_confirmation"
                             required
-                            type="password"
                             name="password_confirmation"
                             autoComplete="new-password"
                             value={data.password_confirmation}

@@ -26,6 +26,9 @@ class EmailVerificationPromptController extends Controller
 
             if ($confirmedAt !== null) {
                 $user->forceFill(['email_verified_at' => $confirmedAt])->save();
+
+                return redirect()->intended(route('dashboard', absolute: false))
+                    ->with('success', 'Email confirmed. Your account is ready, start by creating your first event.');
             }
         }
 

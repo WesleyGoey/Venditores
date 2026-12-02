@@ -1,28 +1,22 @@
 import { useForm } from '@inertiajs/react';
 import { FormEventHandler, useRef } from 'react';
 
-
 // Components...
 import InputError from '@/components/input-error';
+import { PasswordInput } from '@/components/password-input';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-
 
 import HeadingSmall from '@/components/heading-small';
 
-
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-
 
 export default function DeleteUser() {
     const passwordInput = useRef<HTMLInputElement>(null);
     const { data, setData, delete: destroy, processing, reset, errors, clearErrors } = useForm({ password: '' });
 
-
     const deleteUser: FormEventHandler = (e) => {
         e.preventDefault();
-
 
         destroy(route('profile.destroy'), {
             preserveScroll: true,
@@ -32,12 +26,10 @@ export default function DeleteUser() {
         });
     };
 
-
     const closeModal = () => {
         clearErrors();
         reset();
     };
-
 
     return (
         <div className="space-y-6">
@@ -45,10 +37,10 @@ export default function DeleteUser() {
                 title="Delete account"
                 description="Removes your login, every event with its vendor needs and quotes, and the vendor reviews you wrote. It cannot be undone."
             />
-            <div className="border-destructive/30 space-y-4 rounded-lg border p-4">
+            <div className="border-destructive/30 space-y-4 rounded-lg border p-6">
                 <Dialog>
                     <DialogTrigger asChild>
-                        <Button variant="outline" className="text-destructive hover:text-destructive">
+                        <Button variant="destructive" size="lg">
                             Delete account
                         </Button>
                     </DialogTrigger>
@@ -62,10 +54,8 @@ export default function DeleteUser() {
                             <div className="grid gap-2">
                                 <Label htmlFor="password">Password</Label>
 
-
-                                <Input
+                                <PasswordInput
                                     id="password"
-                                    type="password"
                                     name="password"
                                     ref={passwordInput}
                                     value={data.password}
@@ -73,10 +63,8 @@ export default function DeleteUser() {
                                     autoComplete="current-password"
                                 />
 
-
                                 <InputError message={errors.password} />
                             </div>
-
 
                             <DialogFooter>
                                 <DialogClose asChild>
@@ -84,7 +72,6 @@ export default function DeleteUser() {
                                         Cancel
                                     </Button>
                                 </DialogClose>
-
 
                                 <Button variant="destructive" disabled={processing} asChild>
                                     <button type="submit">Delete my account</button>
