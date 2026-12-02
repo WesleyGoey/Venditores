@@ -100,3 +100,14 @@ test('history shows the user review of each order', function () use ($order) {
             ->where('events.0.vendors.0.quote_id', $quote->id)
             ->where('events.0.vendors.0.review', ['rating' => 4, 'comment' => 'Good']));
 });
+
+test('a review shows its author the event it was written for, but not other users', function () use ($order) {
+    $user = User::factory()->create();
+    $quote = $order($user);
+    $quote->vendorNeed->event->update(['name' => 'Tech Fest']);
+    $this->actingAs($user)->put(route('quotes.review.store', $quote), ['rating' => 4]);
+
+    expect(VendorReview::sole()->quote->vendorNeed->event->name)->toBe('Tech Fest')
+        ->and(VendorReview::summariesFor(['Dapur Nusantara'], $user)['dapur nusantara']['reviews'][0]['event'])->toBe('Tech Fest')
+        ->and(VendorReview::summariesFor(['Dapur Nusantara'], User::factory()->create())['dapur nusantara']['reviews'][0]['event'])->toBeNull();
+});

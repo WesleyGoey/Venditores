@@ -15,7 +15,8 @@ export interface ReviewedVendor {
     name: string;
     rating: number | null;
     reviews_count: number;
-    reviews: VendorReview[];
+    /** `event` is set on the viewer's own reviews: the event the order was for. */
+    reviews: (VendorReview & { event?: string | null })[];
     my_review: { rating: number; comment: string | null } | null;
 }
 
@@ -108,7 +109,10 @@ export default function VendorReviewsDialog({ vendor, quoteId }: { vendor: Revie
                         {vendor.reviews.map((review) => (
                             <li key={review.id} className="space-y-1 py-3">
                                 <div className="flex items-center justify-between gap-2">
-                                    <span className="text-sm font-medium">{review.user}</span>
+                                    <span className="text-sm font-medium">
+                                        {review.user}
+                                        {review.event && <span className="text-muted-foreground font-normal"> · for {review.event}</span>}
+                                    </span>
                                     <span className="text-muted-foreground text-xs">{formatDate(review.created_at)}</span>
                                 </div>
                                 <Stars value={review.rating} size="size-3.5" />

@@ -76,7 +76,7 @@ class VendorReview extends Model
             ->mapWithKeys(fn(RecommendedVendor $vendor): array => [$vendor->id => self::keyFor($vendor->name)]);
 
         return self::query()
-            ->with('user:id,name')
+            ->with(['user:id,name', 'quote.vendorNeed.event:id,name'])
             ->where(fn($query) => $query
                 ->whereIn('vendor_name', $keys->all())
                 ->orWhereIn('recommended_vendor_id', $recommended->keys()->all()))
@@ -90,6 +90,8 @@ class VendorReview extends Model
                 'reviews' => $reviews->map(fn(VendorReview $review): array => [
                     'id' => $review->id,
                     'user' => $review->user->name,
+                    // The event the review was written for, shown only to its author: other users' event names stay private.
+                    'event' => $viewer?->is($review->user) ? $review->quote?->vendorNeed?->event?->name : null,
                     'rating' => $review->rating,
                     'comment' => $review->comment,
                     'created_at' => $review->created_at->toDateString(),

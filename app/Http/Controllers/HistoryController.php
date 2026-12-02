@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\EventStatus;
 use App\Enums\QuoteStatus;
 use App\Models\Event;
 use App\Models\VendorNeed;
@@ -11,7 +12,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Every event of the user with the vendors that were chosen for it.
+ * The user's completed events with the vendors that were chosen for each. An event shows up here once it is marked completed.
  */
 class HistoryController extends Controller
 {
@@ -20,6 +21,7 @@ class HistoryController extends Controller
         $user = $request->user();
 
         $events = $user->events()
+            ->where('status', EventStatus::Completed->value)
             ->with(['vendorNeeds' => fn($needs) => $needs
                 ->with(['quotes' => fn($quotes) => $quotes->where('status', QuoteStatus::Accepted->value)])
                 ->orderBy('category')])

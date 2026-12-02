@@ -1,11 +1,11 @@
 import Heading from '@/components/heading';
 import SortSelect from '@/components/sort-select';
-import { EventStatusBadge, ProcurementStatusBadge } from '@/components/status-badges';
+import { ProcurementStatusBadge } from '@/components/status-badges';
 import { Input } from '@/components/ui/input';
 import VendorReviewsDialog, { type ReviewedVendor } from '@/components/vendor-reviews-dialog';
 import AppLayout from '@/layouts/app-layout';
 import { formatDate, formatRupiah } from '@/lib/format';
-import { type EventStatus, type ProcurementStatus } from '@/types';
+import { type ProcurementStatus } from '@/types';
 import { Head, Link } from '@inertiajs/react';
 import { Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -28,7 +28,6 @@ interface HistoryEvent {
     name: string;
     event_date: string;
     location: string | null;
-    status: EventStatus;
     vendors: UsedVendor[];
 }
 
@@ -80,7 +79,7 @@ export default function HistoryIndex({ events, reviews }: { events: HistoryEvent
             <Head title="History" />
             <Heading
                 title="History"
-                description={`Vendors chosen per event: ${totalVendors} across ${events.length} event${events.length === 1 ? '' : 's'}.`}
+                description={`Completed events and the vendors chosen for them: ${totalVendors} across ${events.length} event${events.length === 1 ? '' : 's'}.`}
             />
             <div className="flex flex-col gap-4">
                 <div className="flex flex-wrap items-center gap-3">
@@ -101,11 +100,11 @@ export default function HistoryIndex({ events, reviews }: { events: HistoryEvent
                     <p className="sheet text-muted-foreground rounded-2xl px-6 py-10 text-sm">
                         {events.length === 0 ? (
                             <>
-                                No events yet, so nothing to look back on.{' '}
-                                <Link href={route('events.create')} className="text-foreground font-medium underline underline-offset-4">
-                                    Create your first event
-                                </Link>
-                                .
+                                No completed events yet. An event shows up here once you mark it completed on its{' '}
+                                <Link href={route('events.index')} className="text-foreground font-medium underline underline-offset-4">
+                                    Events
+                                </Link>{' '}
+                                page.
                             </>
                         ) : (
                             'No event or vendor matches this search.'
@@ -125,7 +124,6 @@ export default function HistoryIndex({ events, reviews }: { events: HistoryEvent
                                             {event.location && <span>{event.location}</span>}
                                         </div>
                                     </div>
-                                    <EventStatusBadge status={event.status} />
                                 </div>
                                 {event.vendors.length === 0 ? (
                                     <p className="text-muted-foreground px-5 py-4 text-sm">
@@ -152,17 +150,15 @@ export default function HistoryIndex({ events, reviews }: { events: HistoryEvent
                                                 <div className="flex items-center gap-3">
                                                     <span className="text-sm tabular-nums">{formatRupiah(vendor.price)}</span>
                                                     <ProcurementStatusBadge status={vendor.procurement_status} />
-                                                    {event.status === 'completed' && (
-                                                        <VendorReviewsDialog
-                                                            key={`${vendor.quote_id}-${vendor.review?.rating ?? 0}`}
-                                                            vendor={{
-                                                                name: vendor.name,
-                                                                ...(reviews[vendor.name.trim().toLowerCase()] ?? noReviews),
-                                                                my_review: vendor.review,
-                                                            }}
-                                                            quoteId={vendor.quote_id}
-                                                        />
-                                                    )}
+                                                    <VendorReviewsDialog
+                                                        key={`${vendor.quote_id}-${vendor.review?.rating ?? 0}`}
+                                                        vendor={{
+                                                            name: vendor.name,
+                                                            ...(reviews[vendor.name.trim().toLowerCase()] ?? noReviews),
+                                                            my_review: vendor.review,
+                                                        }}
+                                                        quoteId={vendor.quote_id}
+                                                    />
                                                 </div>
                                             </li>
                                         ))}
