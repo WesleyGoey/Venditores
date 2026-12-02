@@ -28,6 +28,8 @@ export function useRealtimeRefresh(): void {
 
         let lastReload = 0;
         let missedWhileHidden = false;
+        let visiting = false;
+        let waitingForVisit = false;
 
         const reload = () => {
             if (document.hidden) {
@@ -39,10 +41,30 @@ export function useRealtimeRefresh(): void {
             window.clearTimeout(timer);
             const wait = Math.max(RELOAD_DELAY_MS, MIN_RELOAD_INTERVAL_MS - (Date.now() - lastReload));
             timer = window.setTimeout(() => {
+                // A visit in progress, such as the redirect after deleting an event, decides which page is current.
+                // Reloading now would reload the page that is being left, and that page may no longer exist.
+                if (visiting) {
+                    waitingForVisit = true;
+
+                    return;
+                }
+
                 lastReload = Date.now();
                 router.reload({ async: true });
             }, wait);
         };
+
+        const removeStart = router.on('start', () => {
+            visiting = true;
+        });
+        const removeFinish = router.on('finish', () => {
+            visiting = false;
+
+            if (waitingForVisit) {
+                waitingForVisit = false;
+                reload();
+            }
+        });
 
         const catchUp = () => {
             if (!document.hidden && missedWhileHidden) {
@@ -71,6 +93,8 @@ export function useRealtimeRefresh(): void {
             cancelled = true;
             window.clearTimeout(timer);
             document.removeEventListener('visibilitychange', catchUp);
+            removeStart();
+            removeFinish();
             cleanup();
         };
         // Reconnect only when the connection itself changes, not on every page visit.

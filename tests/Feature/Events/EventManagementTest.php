@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\EventStatus;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Event;
 use App\Models\User;
 use App\Models\VendorNeed;
@@ -217,4 +218,20 @@ test('keeping the total budget leaves the needs alone', function () {
         ]);
 
     expect($need->refresh()->allocated_budget)->toBe(30_000_000);
+});
+
+test('a page that no longer exists sends an Inertia visit to the dashboard with a message', function () {
+    $event = Event::factory()->create();
+    $user = $event->user;
+    $id = $event->id;
+    $event->delete();
+
+    $inertia = ['X-Inertia' => 'true', 'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request())];
+
+    $this->actingAs($user)
+        ->get(route('events.show', $id), $inertia)
+        ->assertRedirect(route('dashboard'))
+        ->assertSessionHas('error', 'That page no longer exists.');
+
+    $this->actingAs($user)->get(route('events.show', $id))->assertNotFound();
 });

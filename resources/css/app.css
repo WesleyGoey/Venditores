@@ -118,6 +118,8 @@
     --mesh-a: rgb(240 168 96 / 0.34);
     --mesh-b: rgb(36 76 255 / 0.14);
     --mesh-c: rgb(214 186 140 / 0.4);
+    --scrollbar-thumb: rgb(38 31 23 / 0.26);
+    --scrollbar-thumb-hover: rgb(38 31 23 / 0.46);
 }
 
 .dark {
@@ -159,6 +161,8 @@
     --mesh-a: rgb(77 107 255 / 0.28);
     --mesh-b: rgb(255 255 255 / 0.05);
     --mesh-c: rgb(77 107 255 / 0.16);
+    --scrollbar-thumb: rgb(232 235 237 / 0.24);
+    --scrollbar-thumb-hover: rgb(232 235 237 / 0.42);
 }
 
 @layer base {
@@ -187,6 +191,45 @@
 :has(> [role='alert']) > :is(input, textarea, [role='combobox']),
 :has(> [role='alert']) > [data-password] > input {
     border-color: var(--destructive);
+}
+
+/*
+  Scrollbars: a slim rounded thumb in the ink colour on a clear track, for the page, dialogs and text areas.
+  Firefox reads the two standard properties. Chrome, Edge and Safari read the pseudo-elements, and the
+  @supports block hands them control, because Chrome ignores the pseudo-elements once the standard ones are set.
+*/
+* {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+@supports selector(::-webkit-scrollbar) {
+    * {
+        scrollbar-width: auto;
+        scrollbar-color: auto;
+    }
+
+    *::-webkit-scrollbar {
+        width: 14px;
+        height: 14px;
+    }
+
+    *::-webkit-scrollbar-track,
+    *::-webkit-scrollbar-corner {
+        background: transparent;
+    }
+
+    /* The transparent border keeps the thumb slim and off the edge, so it reads as a floating pill. */
+    *::-webkit-scrollbar-thumb {
+        background-color: var(--scrollbar-thumb);
+        background-clip: content-box;
+        border: 4px solid transparent;
+        border-radius: 9999px;
+    }
+
+    *::-webkit-scrollbar-thumb:hover {
+        background-color: var(--scrollbar-thumb-hover);
+    }
 }
 
 /* A page section inside the app: the glass tint and hairline without a second blur, so only the top bar frosts the mesh. */

@@ -1,13 +1,14 @@
 <?php
 
 use App\Exceptions\GeminiException;
-use Illuminate\Http\Request;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RedirectAdmin;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -30,5 +31,17 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             return back()->with('error', $exception->getMessage());
+        });
+
+        // Inertia shows a response that is not a page inside a bare overlay. A page that is gone (a deleted event
+        // opened from an old tab, a stale link) gets a redirect with a message instead.
+        $exceptions->respond(function (Response $response, Throwable $exception, Request $request) {
+            if ($response->getStatusCode() !== 404 || ! $request->header('X-Inertia') || ! $request->user()) {
+                return $response;
+            }
+
+            $home = $request->user()->is_admin || $request->user()->is_vendor ? 'vendors.index' : 'dashboard';
+
+            return to_route($home)->with('error', 'That page no longer exists.')->setStatusCode(303);
         });
     })->create();

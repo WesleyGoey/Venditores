@@ -24,7 +24,7 @@ export default function EditEvent({ event }: EditEventProps) {
             <Heading
                 title="Edit event"
                 back={{ href: route('events.show', event.id), label: event.name }}
-                description="Changing the budget keeps the current split. Analyze again to rebalance it."
+                description="Changing the budget moves the amounts that came from the analysis in step. Amounts you typed yourself stay as they are."
             />
             <EventForm
                 isUpdate
