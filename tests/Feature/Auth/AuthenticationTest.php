@@ -92,3 +92,37 @@ test('users can logout', function () {
     $this->assertGuest();
     $response->assertRedirect('/');
 });
+
+test('an unconfirmed Supabase account cannot open a row that is already verified', function () {
+    $user = User::factory()->create(['supabase_id' => '7f0c3a4e-1111-4b2c-9d3e-5f6a7b8c9d0e']);
+
+    Http::fake(['supabase.test/auth/v1/token*' => Http::response(['error_code' => 'email_not_confirmed'], 400)]);
+
+    $this->post('/login', ['email' => $user->email, 'password' => 'attacker-password']);
+
+    $this->assertGuest();
+});
+
+test('a different Supabase account with the same email cannot open a linked row', function () {
+    $user = User::factory()->create(['supabase_id' => '7f0c3a4e-1111-4b2c-9d3e-5f6a7b8c9d0e']);
+
+    Http::fake(['supabase.test/auth/v1/token*' => Http::response([
+        'refresh_token' => 'refresh-token',
+        'user' => ['id' => 'another-account', 'email' => $user->email, 'email_confirmed_at' => '2026-11-20T10:00:00Z'],
+    ])]);
+
+    $this->post('/login', ['email' => $user->email, 'password' => 'attacker-password']);
+
+    $this->assertGuest();
+    expect($user->refresh()->supabase_id)->toBe('7f0c3a4e-1111-4b2c-9d3e-5f6a7b8c9d0e');
+});
+
+test('an unconfirmed account can still log in to reach the verify page', function () {
+    $user = User::factory()->unverified()->create();
+
+    Http::fake(['supabase.test/auth/v1/token*' => Http::response(['error_code' => 'email_not_confirmed'], 400)]);
+
+    $this->post('/login', ['email' => $user->email, 'password' => 'secret-password']);
+
+    $this->assertAuthenticatedAs($user);
+});

@@ -55,3 +55,42 @@ test('nothing is saved when Supabase rejects the password', function () {
     $response->assertSessionHasErrors(['password' => 'Password is known to be weak and easy to guess.']);
     expect(User::count())->toBe(0);
 });
+
+test('registration is limited so sign-ups cannot use up the shared email quota', function () {
+    foreach (range(1, 5) as $attempt) {
+        $this->post('/register', []);
+    }
+
+    $this->post('/register', [])->assertStatus(429);
+});
+
+test('an email that already has a Supabase account is not linked to a new registration', function () {
+    Http::fake(['supabase.test/auth/v1/signup*' => Http::response([
+        'id' => 'attacker-id',
+        'email' => 'victim@example.com',
+        'created_at' => now()->subDays(2)->toIso8601String(),
+    ])]);
+
+    $this->post('/register', [
+        'name' => 'Victim',
+        'email' => 'victim@example.com',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ])->assertSessionHasErrors('email');
+
+    $this->assertGuest();
+    expect(User::where('email', 'victim@example.com')->exists())->toBeFalse();
+});
+
+test('Supabase answering an existing confirmed email with no identities is not linked either', function () {
+    Http::fake(['supabase.test/auth/v1/signup*' => Http::response(['id' => 'fake-id', 'identities' => []])]);
+
+    $this->post('/register', [
+        'name' => 'Victim',
+        'email' => 'victim@example.com',
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ])->assertSessionHasErrors('email');
+
+    expect(User::where('email', 'victim@example.com')->exists())->toBeFalse();
+});

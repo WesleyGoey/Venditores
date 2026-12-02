@@ -10,6 +10,7 @@ use App\Models\Event;
 use App\Models\RecommendedVendor;
 use App\Models\VendorNeed;
 use App\Models\VendorReview;
+use App\Services\MatchScoreCalculator;
 use App\Services\VendorHistory;
 use App\Support\VendorCategories;
 use Illuminate\Http\RedirectResponse;
@@ -29,7 +30,7 @@ class VendorNeedController extends Controller
         Gate::authorize('view', $event);
 
         $vendorNeed->load([
-            'quotes' => fn($query) => $query
+            'quotes' => fn ($query) => $query
                 ->orderByRaw('match_score is null')
                 ->orderByDesc('match_score')
                 ->orderBy('price'),
@@ -48,7 +49,7 @@ class VendorNeedController extends Controller
                 ->orderByRaw('lower(category)')
                 ->orderBy('name')
                 ->get()
-                ->map(fn(RecommendedVendor $vendor): array => [
+                ->map(fn (RecommendedVendor $vendor): array => [
                     ...$vendor->only(['id', 'name', 'category', 'description', 'contact', 'website', 'price_estimate']),
                     'rating' => $vendor->reviews_avg_rating !== null ? round((float) $vendor->reviews_avg_rating, 1) : null,
                     'reviews_count' => $vendor->reviews_count,
@@ -57,11 +58,11 @@ class VendorNeedController extends Controller
             'relatedCategories' => VendorCategories::relatedTo($vendorNeed->category),
             'usedVendors' => $this->usedVendors($history->vendorsUsedBy($request->user(), $vendorNeed->id), $vendorNeed),
             'procurementStatuses' => array_map(
-                fn(ProcurementStatus $status): array => ['value' => $status->value, 'label' => $status->label()],
+                fn (ProcurementStatus $status): array => ['value' => $status->value, 'label' => $status->label()],
                 ProcurementStatus::cases(),
             ),
             'quoteStatuses' => array_map(
-                fn(QuoteStatus $status): array => ['value' => $status->value, 'label' => $status->label()],
+                fn (QuoteStatus $status): array => ['value' => $status->value, 'label' => $status->label()],
                 QuoteStatus::cases(),
             ),
         ]);
@@ -80,7 +81,7 @@ class VendorNeedController extends Controller
     /**
      * Update a vendor need.
      */
-    public function update(UpdateVendorNeedRequest $request, Event $event, VendorNeed $vendorNeed): RedirectResponse
+    public function update(UpdateVendorNeedRequest $request, Event $event, VendorNeed $vendorNeed, MatchScoreCalculator $calculator): RedirectResponse
     {
         $vendorNeed->fill($request->validated());
 
@@ -89,6 +90,10 @@ class VendorNeedController extends Controller
         }
 
         $vendorNeed->save();
+
+        if ($vendorNeed->wasChanged('allocated_budget')) {
+            $vendorNeed->rescoreQuotes($calculator);
+        }
 
         return back()->with('success', 'Vendor need updated.');
     }
@@ -115,7 +120,7 @@ class VendorNeedController extends Controller
     {
         $reviews = VendorReview::summariesFor($vendors->pluck('name'));
 
-        return $vendors->map(fn(array $vendor): array => [
+        return $vendors->map(fn (array $vendor): array => [
             ...$vendor,
             'matches_need' => VendorCategories::sameOrRelated($vendor['category'], $vendorNeed->category),
             'rating' => $reviews[VendorReview::keyFor($vendor['name'])]['rating'] ?? null,

@@ -33,6 +33,8 @@ return [
         'model' => env('GEMINI_MODEL', 'gemini-3.5-flash'),
         'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
         'timeout' => (int) env('GEMINI_TIMEOUT', 170),
+        // How many Gemini calls may run at the same time on the whole server.
+        'max_concurrent' => (int) env('GEMINI_MAX_CONCURRENT', 2),
     ],
 
     'tavily' => [

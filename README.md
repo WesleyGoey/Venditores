@@ -64,7 +64,6 @@ Aplikasi web untuk panitia acara yang membantu mengatur pengadaan vendor dari aw
         <li><a href="#prasyarat">Prasyarat</a></li>
         <li><a href="#instalasi">Instalasi</a></li>
         <li><a href="#konfigurasi-env">Konfigurasi .env</a></li>
-        <li><a href="#akun-demo">Akun demo</a></li>
         <li><a href="#setelah-git-pull">Setelah git pull</a></li>
       </ul>
     </li>
@@ -226,7 +225,6 @@ php artisan key:generate
 
 touch database/database.sqlite
 php artisan migrate
-php artisan db:seed              # opsional, data demo
 
 
 composer run dev
@@ -314,27 +312,10 @@ Laravel tetap menjadi backend. Supabase dipakai sebagai database PostgreSQL dan 
 7. Jalankan `php artisan config:clear` lalu `php artisan migrate`. Semua tabel akan muncul di **Table Editor** Supabase.
 
 
-### Akun demo
+### Akun admin
 
 
-Tersedia setelah `php artisan db:seed`. Seeder ini hanya untuk lokal.
-
-
-| Email | Password |
-|---|---|
-| `test@example.com` | `password` |
-| `admin@gmail.com` (admin) | `admin123` |
-
-
-Akun admin dibuat otomatis di server setiap deploy (hanya jika belum ada, password yang sudah diganti tidak ditimpa). Di lokal:
-
-
-```bash
-php artisan db:seed --class=AdminSeeder
-```
-
-
-Untuk menjadikan akun lain admin, misalnya di server:
+Tidak ada seeder, akun demo, maupun akun admin bawaan, dan tidak ada password di kode. Daftarkan akunnya lewat halaman daftar dan konfirmasi emailnya, lalu jadikan admin dengan perintah di bawah. Akun yang hanya dibuat di Supabase tidak bisa dipakai, karena Laravel butuh baris di tabel `users` yang dibuat saat mendaftar. Di server dan di lokal:
 
 
 ```bash

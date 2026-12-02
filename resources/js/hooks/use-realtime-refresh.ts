@@ -5,6 +5,9 @@ import { useEffect } from 'react';
 /** Changes that arrive together (one save can touch several rows) cause a single reload. */
 const RELOAD_DELAY_MS = 400;
 
+/** Anyone holding the public Realtime key can send pings, so a flood of them still reloads a tab only this often. */
+const MIN_RELOAD_INTERVAL_MS = 3000;
+
 /**
  * Keeps the open page in step with the database. Laravel pings a Supabase Realtime Broadcast
  * channel after data changes, and the page reloads its props when the ping arrives.
@@ -23,10 +26,32 @@ export function useRealtimeRefresh(): void {
         let cleanup = () => {};
         let cancelled = false;
 
+        let lastReload = 0;
+        let missedWhileHidden = false;
+
         const reload = () => {
+            if (document.hidden) {
+                missedWhileHidden = true;
+
+                return;
+            }
+
             window.clearTimeout(timer);
-            timer = window.setTimeout(() => router.reload({ async: true }), RELOAD_DELAY_MS);
+            const wait = Math.max(RELOAD_DELAY_MS, MIN_RELOAD_INTERVAL_MS - (Date.now() - lastReload));
+            timer = window.setTimeout(() => {
+                lastReload = Date.now();
+                router.reload({ async: true });
+            }, wait);
         };
+
+        const catchUp = () => {
+            if (!document.hidden && missedWhileHidden) {
+                missedWhileHidden = false;
+                reload();
+            }
+        };
+
+        document.addEventListener('visibilitychange', catchUp);
 
         import('@supabase/supabase-js')
             .then(({ createClient }) => {
@@ -45,6 +70,7 @@ export function useRealtimeRefresh(): void {
         return () => {
             cancelled = true;
             window.clearTimeout(timer);
+            document.removeEventListener('visibilitychange', catchUp);
             cleanup();
         };
         // Reconnect only when the connection itself changes, not on every page visit.

@@ -287,7 +287,11 @@ export default function HistoryIndex({ events, reviews }: { events: HistoryEvent
                                     <VendorReviewsDialog
                                         key={`${entry.name}-${review.my_review?.rating ?? 0}`}
                                         vendor={{ name: entry.name, ...review }}
+                                        canWrite={entry.uses.some((use) => use.event.status === 'completed')}
                                     />
+                                    {!entry.uses.some((use) => use.event.status === 'completed') && (
+                                        <p className="text-muted-foreground text-xs">Mark one of these events completed to review this vendor.</p>
+                                    )}
                                 </div>
                             );
                         })}

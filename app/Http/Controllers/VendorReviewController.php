@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\EventStatus;
 use App\Enums\QuoteStatus;
 use App\Enums\VendorStatus;
 use App\Models\Quote;
@@ -55,7 +56,7 @@ class VendorReviewController extends Controller
         ]);
 
         $key = VendorReview::keyFor($data['name']);
-        abort_unless($this->hasChosen($user, $key), 403, 'You can only review vendors you chose for one of your events.');
+        abort_unless($this->hasChosen($user, $key), 403, 'You can only review vendors you chose for a completed event.');
 
         $values = ['rating' => $data['rating'], 'comment' => $data['comment'] ?? null];
 
@@ -75,7 +76,7 @@ class VendorReviewController extends Controller
 
         VendorReview::query()
             ->where('user_id', $request->user()->id)
-            ->where(fn($query) => $recommended
+            ->where(fn ($query) => $recommended
                 ? $query->where('recommended_vendor_id', $recommended->id)
                 : $query->where('vendor_name', $key))
             ->delete();
@@ -88,7 +89,8 @@ class VendorReviewController extends Controller
         return Quote::query()
             ->where('status', QuoteStatus::Accepted->value)
             ->whereRaw('lower(trim(vendor_name)) = ?', [$key])
-            ->whereHas('vendorNeed.event', fn($events) => $events->whereBelongsTo($user))
+            // Anyone can type a quote and accept it, so only an event the user marked completed counts as having worked with the vendor.
+            ->whereHas('vendorNeed.event', fn ($events) => $events->whereBelongsTo($user)->where('status', EventStatus::Completed->value))
             ->exists();
     }
 

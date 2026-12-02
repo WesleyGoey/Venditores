@@ -3,6 +3,7 @@
 use App\Enums\EventStatus;
 use App\Models\Event;
 use App\Models\User;
+use App\Models\VendorNeed;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -183,4 +184,37 @@ describe('completion', function () {
         $this->actingAs($event->user)->delete(route('events.completion.destroy', $event));
         expect($event->refresh()->status)->toBe(EventStatus::Analyzed);
     });
+});
+
+test('a new total budget moves the amounts of the needs that kept their share', function () {
+    $event = Event::factory()->create(['total_budget' => 100_000_000]);
+    $venue = VendorNeed::factory()->for($event)->create(['allocated_budget' => 60_000_000, 'allocation_basis_points' => 6_000]);
+    $catering = VendorNeed::factory()->for($event)->create(['allocated_budget' => 40_000_000, 'allocation_basis_points' => 4_000]);
+    $typedByHand = VendorNeed::factory()->for($event)->create(['allocated_budget' => 5_000_000, 'allocation_basis_points' => null]);
+
+    $this->actingAs($event->user)
+        ->put(route('events.update', $event), [
+            'name' => $event->name,
+            'event_date' => $event->event_date->toDateString(),
+            'total_budget' => 200_000_000,
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($venue->refresh()->allocated_budget)->toBe(120_000_000)
+        ->and($catering->refresh()->allocated_budget)->toBe(80_000_000)
+        ->and($typedByHand->refresh()->allocated_budget)->toBe(5_000_000);
+});
+
+test('keeping the total budget leaves the needs alone', function () {
+    $event = Event::factory()->create(['total_budget' => 100_000_000]);
+    $need = VendorNeed::factory()->for($event)->create(['allocated_budget' => 30_000_000, 'allocation_basis_points' => 6_000]);
+
+    $this->actingAs($event->user)
+        ->put(route('events.update', $event), [
+            'name' => 'Renamed',
+            'event_date' => $event->event_date->toDateString(),
+            'total_budget' => 100_000_000,
+        ]);
+
+    expect($need->refresh()->allocated_budget)->toBe(30_000_000);
 });

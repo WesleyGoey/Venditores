@@ -22,7 +22,11 @@ class QuoteController extends Controller
      */
     public function store(StoreQuoteRequest $request, Event $event, VendorNeed $vendorNeed): RedirectResponse
     {
-        $vendorNeed->quotes()->create($request->validated());
+        $quote = $vendorNeed->quotes()->create($request->validated());
+
+        if ($quote->status === QuoteStatus::Accepted) {
+            $this->unchooseOthers($vendorNeed, $quote);
+        }
 
         if (in_array($vendorNeed->procurement_status, [ProcurementStatus::Drafting, ProcurementStatus::Searching], true)) {
             $vendorNeed->update(['procurement_status' => ProcurementStatus::Quoted]);
@@ -44,6 +48,10 @@ class QuoteController extends Controller
         }
 
         $quote->save();
+
+        if ($quote->wasChanged('status') && $quote->status === QuoteStatus::Accepted) {
+            $this->unchooseOthers($vendorNeed, $quote);
+        }
 
         if ($quote->wasChanged('status') && $quote->status === QuoteStatus::Accepted && ! $vendorNeed->procurement_status->isSecured()) {
             $vendorNeed->update(['procurement_status' => ProcurementStatus::Deal]);
@@ -70,5 +78,16 @@ class QuoteController extends Controller
         $vendorNeed->stepBackAfterQuoteChange($previousStatus);
 
         return back()->with('success', 'Quote deleted.');
+    }
+
+    /**
+     * A need has one chosen vendor. Choosing a quote sends the quote that was chosen before back to pending.
+     */
+    private function unchooseOthers(VendorNeed $vendorNeed, Quote $chosen): void
+    {
+        $vendorNeed->quotes()
+            ->whereKeyNot($chosen->id)
+            ->where('status', QuoteStatus::Accepted->value)
+            ->update(['status' => QuoteStatus::Pending->value]);
     }
 }

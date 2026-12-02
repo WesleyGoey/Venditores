@@ -130,6 +130,12 @@ jobs:
         script: |
           set -eu
           cd "${{ secrets.DEPLOY_PATH }}"
+
+          # Selama kode, vendor, dan database belum cocok, pengunjung melihat halaman perawatan.
+          # trap membuka situs lagi walau salah satu langkah gagal, supaya situs tidak mati permanen.
+          php artisan down --retry=60 || true
+          trap 'php artisan up || true' EXIT
+
           git pull origin main
           test -f release.tar.gz
           rm -rf release.deploy
@@ -149,5 +155,4 @@ jobs:
           rm -f bootstrap/cache/*.php
           php artisan package:discover --ansi
           php artisan migrate --force
-          php artisan db:seed --class=AdminSeeder --force
           php artisan config:cache

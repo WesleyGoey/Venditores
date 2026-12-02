@@ -6,7 +6,6 @@ export interface SharedData {
     name: string;
     /** The event vendor categories, same list the server validates against. */
     vendorCategories: string[];
-    quote: { message: string; author: string };
     auth: Auth;
     flash: FlashMessages;
     /** Supabase Realtime connection, or null when realtime is off. */

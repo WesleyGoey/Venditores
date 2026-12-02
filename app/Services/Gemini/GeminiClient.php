@@ -3,11 +3,12 @@
 namespace App\Services\Gemini;
 
 use App\Exceptions\GeminiException;
+use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Throwable;
-
 
 class GeminiClient
 {
@@ -52,18 +53,22 @@ class GeminiClient
             $payload['systemInstruction'] = ['parts' => [['text' => $systemInstruction]]];
         }
 
+        $slot = $this->claimSlot();
+
         try {
             $response = Http::withHeaders(['x-goog-api-key' => $apiKey])
                 ->acceptJson()
                 ->connectTimeout(10)
                 ->timeout(config('services.gemini.timeout'))
-                ->retry([2000, 5000], 0, fn(Throwable $exception): bool => $this->shouldRetry($exception))
+                ->retry([2000, 5000], 0, fn (Throwable $exception): bool => $this->shouldRetry($exception))
                 ->post($this->endpoint(), $payload)
                 ->throw();
         } catch (RequestException $exception) {
             throw GeminiException::requestFailed($exception->response->status(), $exception);
         } catch (ConnectionException $exception) {
             throw GeminiException::unreachable($exception);
+        } finally {
+            $slot->release();
         }
 
         $text = collect($response->json('candidates.0.content.parts', []))
@@ -82,6 +87,28 @@ class GeminiClient
         }
 
         return $decoded;
+    }
+
+    /**
+     * A Gemini call keeps one PHP worker busy for up to a minute. Only a few may run at once on the whole server,
+     * so a crowd of analyses cannot leave the pages without a worker.
+     *
+     * shortcut: the slots are cache locks, so a crashed request holds its slot until the lock expires.
+     * Upgrade to a queued job if the server often turns users away.
+     *
+     * @throws GeminiException
+     */
+    private function claimSlot(): Lock
+    {
+        for ($slot = 1; $slot <= (int) config('services.gemini.max_concurrent'); $slot++) {
+            $lock = Cache::lock("gemini-slot-{$slot}", (int) config('services.gemini.timeout') * 3 + 30);
+
+            if ($lock->get()) {
+                return $lock;
+            }
+        }
+
+        throw GeminiException::busy();
     }
 
     private function endpoint(): string

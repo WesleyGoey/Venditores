@@ -151,3 +151,33 @@ test('a paid need is never stepped back', function () {
 
     expect($need->refresh()->procurement_status)->toBe(ProcurementStatus::Paid);
 });
+
+test('choosing a quote sends the quote chosen before back to pending', function () {
+    $need = VendorNeed::factory()->create(['procurement_status' => ProcurementStatus::Deal]);
+    $before = Quote::factory()->for($need)->create(['status' => QuoteStatus::Accepted]);
+    $now = Quote::factory()->for($need)->create(['status' => QuoteStatus::Pending]);
+    $otherNeed = Quote::factory()->for(VendorNeed::factory()->for($need->event))->create(['status' => QuoteStatus::Accepted]);
+
+    $this->actingAs($need->event->user)
+        ->patch(route('events.vendor-needs.quotes.update', [$need->event, $need, $now]), ['status' => QuoteStatus::Accepted->value])
+        ->assertSessionHasNoErrors();
+
+    expect($now->refresh()->status)->toBe(QuoteStatus::Accepted)
+        ->and($before->refresh()->status)->toBe(QuoteStatus::Pending)
+        ->and($otherNeed->refresh()->status)->toBe(QuoteStatus::Accepted);
+});
+
+test('a quote added as accepted becomes the only chosen quote of the need', function () {
+    $need = VendorNeed::factory()->create();
+    $before = Quote::factory()->for($need)->create(['status' => QuoteStatus::Accepted]);
+
+    $this->actingAs($need->event->user)
+        ->post(route('events.vendor-needs.quotes.store', [$need->event, $need]), [
+            'vendor_name' => 'New vendor',
+            'price' => 1_000_000,
+            'status' => QuoteStatus::Accepted->value,
+        ]);
+
+    expect($before->refresh()->status)->toBe(QuoteStatus::Pending)
+        ->and($need->quotes()->where('status', QuoteStatus::Accepted->value)->count())->toBe(1);
+});

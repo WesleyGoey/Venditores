@@ -2,8 +2,10 @@
 
 use App\Enums\ProcurementStatus;
 use App\Models\Event;
+use App\Models\Quote;
 use App\Models\User;
 use App\Models\VendorNeed;
+use App\Services\MatchScoreCalculator;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('it adds a vendor need to the event', function () {
@@ -100,4 +102,21 @@ test('it deletes a vendor need', function () {
         ->assertRedirect(route('events.show', $need->event));
 
     $this->assertModelMissing($need);
+});
+
+test('changing the budget of a need scores its quotes again', function () {
+    $need = VendorNeed::factory()->create(['allocated_budget' => 10_000_000]);
+    $scored = Quote::factory()->for($need)->create(['price' => 9_000_000, 'spec_score' => 80, 'budget_score' => 73, 'match_score' => 77]);
+    $unscored = Quote::factory()->for($need)->create(['price' => 9_000_000, 'spec_score' => null, 'budget_score' => null, 'match_score' => null]);
+
+    $this->actingAs($need->event->user)
+        ->patch(route('events.vendor-needs.update', [$need->event, $need]), ['allocated_budget' => 5_000_000])
+        ->assertSessionHasNoErrors();
+
+    $expected = (new MatchScoreCalculator)->calculate(80, 9_000_000, 5_000_000);
+
+    expect($scored->refresh())
+        ->budget_score->toBe($expected['budget_score'])
+        ->match_score->toBe($expected['match_score'])
+        ->and($unscored->refresh()->match_score)->toBeNull();
 });

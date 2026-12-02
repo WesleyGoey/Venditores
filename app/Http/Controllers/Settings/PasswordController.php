@@ -1,8 +1,6 @@
 <?php
 
-
 namespace App\Http\Controllers\Settings;
-
 
 use App\Http\Controllers\Controller;
 use App\Services\SupabaseAuth;
@@ -14,7 +12,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
-
 
 class PasswordController extends Controller
 {
@@ -29,7 +26,6 @@ class PasswordController extends Controller
         ]);
     }
 
-
     /**
      * Update the user's password in Supabase Auth.
      */
@@ -40,13 +36,12 @@ class PasswordController extends Controller
             'password' => ['required', Password::defaults(), 'confirmed'],
         ]);
 
-
         $supabase->updateUser($request->user()->supabase_id, ['password' => $validated['password']]);
 
+        $request->user()->endSessions($request->session()->getId());
 
         return back();
     }
-
 
     /**
      * Rule that checks the signed-in user's password against Supabase Auth.

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ProcurementStatus;
 use App\Enums\QuoteStatus;
+use App\Services\MatchScoreCalculator;
 use Database\Factories\VendorNeedFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -86,6 +87,17 @@ class VendorNeed extends Model
         ) {
             $this->update(['procurement_status' => ProcurementStatus::Searching]);
         }
+    }
+
+    /**
+     * Score the quotes again against the current budget. Needed whenever allocated_budget changes,
+     * or the ranking keeps the price scores of the old budget.
+     */
+    public function rescoreQuotes(MatchScoreCalculator $calculator): void
+    {
+        $this->quotes()->whereNotNull('spec_score')->get()->each(
+            fn (Quote $quote): bool => $quote->update($calculator->calculate($quote->spec_score, $quote->price, $this->allocated_budget)),
+        );
     }
 
     /**

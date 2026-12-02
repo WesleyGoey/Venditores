@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Services\SupabaseAuth;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,7 +34,11 @@ class NewPasswordController extends Controller
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
-        $supabase->resetPassword($request->token, $request->password);
+        $supabaseId = $supabase->resetPassword($request->token, $request->password);
+
+        if ($supabaseId !== null) {
+            User::where('supabase_id', $supabaseId)->first()?->endSessions();
+        }
 
         return to_route('login')->with('status', __('Your password has been reset.'));
     }

@@ -5,6 +5,7 @@ namespace App\Services;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -43,6 +44,10 @@ class SupabaseAuth
 
     /**
      * Create an account. Supabase emails the confirmation link. Returns the Supabase user id.
+     *
+     * An email that already has a Supabase account must not be linked to this registration, or whoever
+     * signed that account up first would hold the credential of the new local row. Supabase answers an
+     * existing email with the old user (an old created_at) or with no identities, never with a fresh account.
      */
     public function signUp(string $email, string $password, string $name): string
     {
@@ -54,6 +59,13 @@ class SupabaseAuth
 
         if ($response->failed()) {
             $this->fail($response, $response->json('error_code') === 'weak_password' ? 'password' : 'email');
+        }
+
+        $createdAt = $response->json('user.created_at') ?? $response->json('created_at');
+        $identities = $response->json('user.identities') ?? $response->json('identities');
+
+        if ($identities === [] || ($createdAt !== null && Carbon::parse($createdAt)->lt(now()->subMinutes(5)))) {
+            throw ValidationException::withMessages(['email' => 'This email is already registered. Log in, or reset your password.']);
         }
 
         return $response->json('user.id') ?? $response->json('id');
@@ -80,7 +92,10 @@ class SupabaseAuth
         }
     }
 
-    public function resetPassword(string $accessToken, string $password): void
+    /**
+     * Returns the id of the Supabase account whose password changed, so the caller can end that user's sessions.
+     */
+    public function resetPassword(string $accessToken, string $password): ?string
     {
         $response = $this->request()->withToken($accessToken)->put('user', ['password' => $password]);
 
@@ -91,6 +106,8 @@ class SupabaseAuth
         if ($response->failed()) {
             $this->fail($response, 'password');
         }
+
+        return $response->json('id');
     }
 
     /**

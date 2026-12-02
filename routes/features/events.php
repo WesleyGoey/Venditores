@@ -11,7 +11,8 @@ Route::middleware(['auth', 'verified', 'not-admin'])->group(function () {
         ->middleware('throttle:ai-analysis')
         ->name('events.extract');
 
-    Route::resource('events', EventController::class);
+    // Creating an event with a proposal and blank details reads the PDF with Gemini, so it shares the AI limit.
+    Route::resource('events', EventController::class)->middlewareFor('store', 'throttle:ai-analysis');
 
     Route::get('events/{event}/proposal', [EventProposalController::class, 'show'])->name('events.proposal');
 

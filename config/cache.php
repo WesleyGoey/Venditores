@@ -31,6 +31,12 @@ return [
     |
     */
 
+    /*
+    | Cache rows live in the database, so reading them must never build PHP objects.
+    */
+
+    'serializable_classes' => false,
+
     'stores' => [
 
         'array' => [

@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\EventStatus;
 use App\Enums\QuoteStatus;
 use App\Models\Event;
 use App\Models\Quote;
@@ -9,7 +10,7 @@ use App\Models\VendorNeed;
 use App\Models\VendorReview;
 use Inertia\Testing\AssertableInertia as Assert;
 
-$vendorData = fn(array $overrides = []): array => [
+$vendorData = fn (array $overrides = []): array => [
     'name' => 'Dapur Nusantara',
     'category' => 'Catering',
     'description' => 'Lunch boxes and buffet.',
@@ -32,7 +33,7 @@ describe('directory', function () {
 
         $this->actingAs(User::factory()->create())
             ->get(route('vendors.index'))
-            ->assertInertia(fn(Assert $page) => $page
+            ->assertInertia(fn (Assert $page) => $page
                 ->component('vendors/index')
                 ->has('vendors', 1)
                 ->where('vendors.0.rating', 4.5)
@@ -47,7 +48,7 @@ describe('directory', function () {
 
         $this->actingAs(User::factory()->admin()->create())
             ->get(route('vendors.index'))
-            ->assertInertia(fn(Assert $page) => $page
+            ->assertInertia(fn (Assert $page) => $page
                 ->has('vendors', 1)
                 ->has('userVendors', 1)
                 ->where('userVendors.0.name', 'User Added Hall')
@@ -134,12 +135,12 @@ describe('picking a vendor on a vendor need', function () {
 
         $this->actingAs($need->event->user)
             ->get(route('events.vendor-needs.show', [$need->event, $need]))
-            ->assertInertia(fn(Assert $page) => $page
+            ->assertInertia(fn (Assert $page) => $page
                 ->has('recommendedVendors', 2)
                 ->where('recommendedVendors.0.name', 'Match')
                 ->where('recommendedVendors.0.matches_need', true)
                 ->where('recommendedVendors.1.matches_need', false)
-                ->where('relatedCategories', fn($related) => collect($related)->contains('Beverages & Coffee') && ! collect($related)->contains('Catering')));
+                ->where('relatedCategories', fn ($related) => collect($related)->contains('Beverages & Coffee') && ! collect($related)->contains('Catering')));
     });
 
     test('vendors the user chose before are offered again, once each and only their own', function () {
@@ -155,7 +156,7 @@ describe('picking a vendor on a vendor need', function () {
 
         $this->actingAs($user)
             ->get(route('events.vendor-needs.show', [$thisNeed->event, $thisNeed]))
-            ->assertInertia(fn(Assert $page) => $page
+            ->assertInertia(fn (Assert $page) => $page
                 ->has('usedVendors', 1)
                 ->where('usedVendors.0.name', 'Dapur A')
                 ->where('usedVendors.0.event', 'Last Year Fest')
@@ -173,18 +174,18 @@ describe('picking a vendor on a vendor need', function () {
 
         $this->actingAs($user)
             ->get(route('events.vendor-needs.show', [$thisNeed->event, $thisNeed]))
-            ->assertInertia(fn(Assert $page) => $page
+            ->assertInertia(fn (Assert $page) => $page
                 ->where('recommendedVendors.0.matches_need', true)
-                ->where('usedVendors', fn($used) => collect($used)->firstWhere('name', 'AW')['matches_need'] === true
+                ->where('usedVendors', fn ($used) => collect($used)->firstWhere('name', 'AW')['matches_need'] === true
                     && collect($used)->firstWhere('name', 'Grand Hall')['matches_need'] === false));
     });
 });
 
 describe('reviewing a vendor the user entered themselves', function () {
-    function chosenVendor(string $name): User
+    function chosenVendor(string $name, EventStatus $eventStatus = EventStatus::Completed): User
     {
         $user = User::factory()->create();
-        $need = VendorNeed::factory()->for(Event::factory()->for($user)->create())->create(['category' => 'Katering & Konsumsi']);
+        $need = VendorNeed::factory()->for(Event::factory()->for($user)->create(['status' => $eventStatus]))->create(['category' => 'Katering & Konsumsi']);
         Quote::factory()->for($need)->create(['vendor_name' => $name, 'status' => QuoteStatus::Accepted]);
 
         return $user;
@@ -201,12 +202,12 @@ describe('reviewing a vendor the user entered themselves', function () {
         expect($review->vendor_name)->toBe('aw catering')
             ->and($review->recommended_vendor_id)->toBeNull();
 
-        $this->actingAs($user)->get(route('history'))->assertInertia(fn(Assert $page) => $page
+        $this->actingAs($user)->get(route('history'))->assertInertia(fn (Assert $page) => $page
             ->where('reviews.aw catering.rating', 4)
             ->where('reviews.aw catering.my_review.comment', 'On time'));
 
         $need = VendorNeed::factory()->for(Event::factory()->for($user)->create())->create(['category' => 'Catering']);
-        $this->actingAs($user)->get(route('events.vendor-needs.show', [$need->event, $need]))->assertInertia(fn(Assert $page) => $page
+        $this->actingAs($user)->get(route('events.vendor-needs.show', [$need->event, $need]))->assertInertia(fn (Assert $page) => $page
             ->where('usedVendors.0.rating', 4)
             ->where('usedVendors.0.reviews_count', 1));
     });
@@ -224,6 +225,14 @@ describe('reviewing a vendor the user entered themselves', function () {
     test('a user cannot review a vendor they never chose', function () {
         $this->actingAs(chosenVendor('AW Catering'))
             ->put(route('vendor-reviews.store'), ['name' => 'Someone Else', 'rating' => 1])
+            ->assertForbidden();
+
+        expect(VendorReview::count())->toBe(0);
+    });
+
+    test('a vendor of an event that is not completed cannot be reviewed yet', function () {
+        $this->actingAs(chosenVendor('AW Catering', EventStatus::Analyzed))
+            ->put(route('vendor-reviews.store'), ['name' => 'AW Catering', 'rating' => 5])
             ->assertForbidden();
 
         expect(VendorReview::count())->toBe(0);
@@ -267,7 +276,7 @@ describe('history', function () {
 
         $this->actingAs($user)
             ->get(route('history'))
-            ->assertInertia(fn(Assert $page) => $page
+            ->assertInertia(fn (Assert $page) => $page
                 ->component('history/index')
                 ->has('events', 2)
                 ->where('events.0.name', 'Tech Fest')

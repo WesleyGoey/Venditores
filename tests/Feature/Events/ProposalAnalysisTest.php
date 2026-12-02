@@ -1,11 +1,13 @@
 <?php
 
 use App\Enums\EventStatus;
+use App\Enums\QuoteStatus;
 use App\Models\Event;
 use App\Models\Quote;
 use App\Models\User;
 use App\Models\VendorNeed;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
@@ -145,5 +147,63 @@ test('analysis is limited to 5 requests per minute per user', function () {
 
     $this->actingAs($event->user)
         ->post(route('events.analysis.store', $event))
+        ->assertSessionHas('error', 'Too many AI requests. Please wait a minute and try again.');
+});
+
+test('re-analysis is refused while a vendor is chosen for the event', function () {
+    Http::preventStrayRequests();
+    Storage::fake('local');
+    Storage::disk('local')->put('proposals/a.pdf', '%PDF');
+    $event = Event::factory()->withProposal('proposals/a.pdf')->create();
+    $need = VendorNeed::factory()->for($event)->create();
+    Quote::factory()->for($need)->create(['status' => QuoteStatus::Accepted]);
+
+    $this->actingAs($event->user)
+        ->post(route('events.analysis.store', $event))
+        ->assertSessionHas('error');
+
+    expect($event->vendorNeeds()->count())->toBe(1)
+        ->and($need->quotes()->count())->toBe(1);
+    Http::assertNothingSent();
+});
+
+test('an analysis is turned away while every AI slot is busy', function () {
+    Http::preventStrayRequests();
+    Storage::fake('local');
+    Storage::disk('local')->put('proposals/a.pdf', '%PDF');
+    $event = Event::factory()->withProposal('proposals/a.pdf')->create();
+
+    foreach (range(1, config('services.gemini.max_concurrent')) as $slot) {
+        Cache::lock("gemini-slot-{$slot}", 60)->get();
+    }
+
+    $this->actingAs($event->user)
+        ->post(route('events.analysis.store', $event))
+        ->assertSessionHas('error', 'The AI is reading other proposals right now. Please try again in a minute.');
+
+    Http::assertNothingSent();
+});
+
+test('a finished analysis gives its AI slot back', function () {
+    Storage::fake('local');
+    Storage::disk('local')->put('proposals/a.pdf', '%PDF');
+    $event = Event::factory()->withProposal('proposals/a.pdf')->create();
+    Http::fake([geminiEndpoint() => Http::response(geminiResponse(analysisResult()))]);
+
+    $this->actingAs($event->user)->post(route('events.analysis.store', $event));
+
+    foreach (range(1, config('services.gemini.max_concurrent')) as $slot) {
+        expect(Cache::lock("gemini-slot-{$slot}", 5)->get())->toBeTrue();
+    }
+});
+
+test('creating an event is held back by the AI limit like the other proposal reads', function () {
+    $user = User::factory()->create();
+
+    foreach (range(1, 5) as $attempt) {
+        $this->actingAs($user)->post(route('events.store'), []);
+    }
+
+    $this->actingAs($user)->post(route('events.store'), [])
         ->assertSessionHas('error', 'Too many AI requests. Please wait a minute and try again.');
 });

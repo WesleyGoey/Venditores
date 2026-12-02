@@ -12,6 +12,11 @@ class GeminiException extends RuntimeException
         return new self('The Gemini API key is not configured. Set GEMINI_API_KEY in your .env file.');
     }
 
+    public static function busy(): self
+    {
+        return new self('The AI is reading other proposals right now. Please try again in a minute.');
+    }
+
     public static function requestFailed(int $status, Throwable $previous): self
     {
         $message = match (true) {
