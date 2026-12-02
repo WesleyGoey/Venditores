@@ -265,14 +265,15 @@ describe('admin', function () {
 });
 
 describe('history', function () {
-    test('it lists the events of the user, newest first, with the vendors chosen for each', function () {
+    test('it lists the completed events of the user, newest first, with the vendors chosen for each', function () {
         $user = User::factory()->create();
-        $event = Event::factory()->for($user)->create(['name' => 'Tech Fest', 'event_date' => '2027-06-01']);
+        $event = Event::factory()->for($user)->create(['name' => 'Tech Fest', 'event_date' => '2027-06-01', 'status' => EventStatus::Completed]);
         $need = VendorNeed::factory()->for($event)->create(['category' => 'Venue']);
         Quote::factory()->for($need)->create(['vendor_name' => 'Grand Hall', 'status' => QuoteStatus::Accepted]);
         Quote::factory()->for($need)->create(['vendor_name' => 'Small Hall', 'status' => QuoteStatus::Rejected]);
-        Event::factory()->for($user)->create(['name' => 'Empty Event', 'event_date' => '2026-01-01']);
-        Event::factory()->create(['name' => 'Not Mine']);
+        Event::factory()->for($user)->create(['name' => 'Empty Event', 'event_date' => '2026-01-01', 'status' => EventStatus::Completed]);
+        Event::factory()->for($user)->analyzed()->create(['name' => 'Still Planning']);
+        Event::factory()->create(['name' => 'Not Mine', 'status' => EventStatus::Completed]);
 
         $this->actingAs($user)
             ->get(route('history'))
