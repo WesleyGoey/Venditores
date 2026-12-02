@@ -2,12 +2,10 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\ProcurementStatus;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\Rule;
 
 class StoreVendorNeedRequest extends FormRequest
 {
@@ -31,7 +29,6 @@ class StoreVendorNeedRequest extends FormRequest
             'specification' => ['nullable', 'string', 'max:5000'],
             'allocated_budget' => ['required', 'integer', 'min:0', 'max:'.StoreEventRequest::MAX_BUDGET],
             'is_vital' => ['boolean'],
-            'procurement_status' => ['sometimes', Rule::enum(ProcurementStatus::class)],
         ];
     }
 }

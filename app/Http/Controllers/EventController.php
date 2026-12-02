@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\EventStatus;
-use App\Enums\ProcurementStatus;
+use App\Enums\RiskLevel;
 use App\Exceptions\GeminiException;
 use App\Http\Requests\StoreEventRequest;
 use App\Http\Requests\UpdateEventRequest;
@@ -43,9 +43,7 @@ class EventController extends Controller
                 ...$event->only(['id', 'name', 'event_date', 'location', 'total_budget', 'status', 'vendor_needs_count']),
                 'event_date' => $event->event_date->toDateString(),
                 'allocated_budget' => (int) $event->vendor_needs_sum_allocated_budget,
-                'risk_level' => $this->riskMonitor->levelForDaysRemaining(
-                    $this->riskMonitor->daysRemaining($event->event_date, now()),
-                ),
+                ...$this->deadline($event),
             ]);
 
         return Inertia::render('events/index', [
@@ -92,7 +90,7 @@ class EventController extends Controller
         $event = DB::transaction(function () use ($request, $details, $analyzer): Event {
             $event = $request->user()->events()->create([
                 ...$details,
-                'status' => EventStatus::Draft,
+                'status' => EventStatus::Ongoing,
             ]);
 
             if (filled($request->validated('vendor_needs'))) {
@@ -130,7 +128,6 @@ class EventController extends Controller
                 'has_proposal' => $event->hasProposal(),
             ],
             'risk' => $this->riskMonitor->assess($event),
-            'procurementStatuses' => $this->options(ProcurementStatus::cases()),
         ]);
     }
 
@@ -267,11 +264,15 @@ class EventController extends Controller
     }
 
     /**
-     * @param  list<ProcurementStatus>  $cases
-     * @return list<array{value: string, label: string}>
+     * @return array{risk_level: RiskLevel, days_remaining: int}
      */
-    private function options(array $cases): array
+    private function deadline(Event $event): array
     {
-        return array_map(fn (ProcurementStatus $case): array => ['value' => $case->value, 'label' => $case->label()], $cases);
+        $daysRemaining = $this->riskMonitor->daysRemaining($event->event_date, now());
+
+        return [
+            'risk_level' => $this->riskMonitor->levelForDaysRemaining($daysRemaining),
+            'days_remaining' => $daysRemaining,
+        ];
     }
 }

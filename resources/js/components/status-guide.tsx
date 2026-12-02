@@ -31,7 +31,7 @@ export default function StatusGuide() {
             <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>Status help</DialogTitle>
-                    <DialogDescription>Most statuses change by themselves as you work with quotes.</DialogDescription>
+                    <DialogDescription>Statuses change by themselves as you work with quotes.</DialogDescription>
                 </DialogHeader>
                 <div className="space-y-5">
                     <section className="space-y-2">
@@ -41,7 +41,7 @@ export default function StatusGuide() {
                                 <Row key={status} {...procurementMeta[status]} />
                             ))}
                         </ul>
-                        <p className="text-muted-foreground text-xs">Only "Paid" is set by you, from the status steps on the vendor need.</p>
+                        <p className="text-muted-foreground text-xs">Set by itself from the offers. Add or choose an offer to move it.</p>
                     </section>
                     <section className="space-y-2">
                         <h3 className="text-sm font-medium">Quote</h3>

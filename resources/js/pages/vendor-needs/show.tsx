@@ -12,16 +12,7 @@ import AppLayout from '@/layouts/app-layout';
 import { formatDate, formatPercentage, formatRupiah } from '@/lib/format';
 import { quoteMeta } from '@/lib/status-meta';
 import { cn } from '@/lib/utils';
-import {
-    type EventStatus,
-    type Option,
-    type ProcurementStatus,
-    type Quote,
-    type QuoteStatus,
-    type RecommendedVendor,
-    type UsedVendor,
-    type VendorNeed,
-} from '@/types';
+import { type EventStatus, type Option, type Quote, type QuoteStatus, type RecommendedVendor, type UsedVendor, type VendorNeed } from '@/types';
 import { Head, router } from '@inertiajs/react';
 import { Check, ListOrdered, LoaderCircle, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -29,7 +20,6 @@ import { useState } from 'react';
 interface ShowVendorNeedProps {
     event: { id: number; name: string; location: string | null; event_date: string; total_budget: number; status: EventStatus };
     vendorNeed: VendorNeed & { quotes: Quote[] };
-    procurementStatuses: Option<ProcurementStatus>[];
     quoteStatuses: Option<QuoteStatus>[];
     recommendedVendors: RecommendedVendor[];
     relatedCategories: string[];
@@ -61,10 +51,6 @@ export default function ShowVendorNeed({
                 onFinish: () => setMatching(false),
             },
         );
-    };
-
-    const setStatus = (status: ProcurementStatus) => {
-        router.patch(route('events.vendor-needs.update', [event.id, vendorNeed.id]), { procurement_status: status }, { preserveScroll: true });
     };
 
     const deleteNeed = () => {
@@ -116,7 +102,7 @@ export default function ShowVendorNeed({
                         <StatusGuide />
                     </div>
                     <div className="px-3 pt-3 pb-5 sm:px-6">
-                        <ProcurementStepper status={vendorNeed.procurement_status} onSelect={setStatus} />
+                        <ProcurementStepper status={vendorNeed.procurement_status} />
                     </div>
                     <div className="border-foreground/10 grid border-t md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                         <div className="space-y-2 p-5 sm:p-6">

@@ -29,7 +29,7 @@ test('users can authenticate with their Supabase password', function () {
     ]);
 
     $this->assertAuthenticatedAs($user);
-    $response->assertRedirect(route('dashboard', absolute: false));
+    $response->assertRedirect(route('events.index', absolute: false));
     $response->assertSessionHas('supabase.refresh_token', 'refresh-token');
 
     $user->refresh();

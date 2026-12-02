@@ -44,7 +44,7 @@ beforeEach(function () {
 describe('what the browser is told', function () {
     test('nothing is shared while realtime is off', function () {
         $this->actingAs(User::factory()->create())
-            ->get(route('dashboard'))
+            ->get(route('events.index'))
             ->assertInertia(fn (Assert $page) => $page->where('realtime', null));
     });
 
@@ -52,7 +52,7 @@ describe('what the browser is told', function () {
         enableRealtime();
         $user = User::factory()->create();
 
-        $this->actingAs($user)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($user)->get(route('events.index'))->assertInertia(fn (Assert $page) => $page
             ->where('realtime.url', 'https://supabase.test')
             ->where('realtime.key', 'sb_publishable_testing')
             ->where('realtime.topics', [topicFor("user.{$user->id}"), topicFor('vendors')]));

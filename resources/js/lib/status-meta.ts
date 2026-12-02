@@ -1,3 +1,4 @@
+import { formatDaysRemaining } from '@/lib/format';
 import { type EventStatus, type ProcurementStatus, type QuoteStatus, type RiskLevel, type VendorStatus } from '@/types';
 
 /**
@@ -14,14 +15,12 @@ export interface StatusMeta {
 }
 
 /** Order matters: it is the order of the procurement pipeline. */
-export const procurementOrder: ProcurementStatus[] = ['drafting', 'searching', 'quoted', 'deal', 'paid'];
+export const procurementOrder: ProcurementStatus[] = ['drafting', 'searching', 'deal'];
 
 export const procurementMeta: Record<ProcurementStatus, StatusMeta> = {
-    drafting: { label: 'Not started', description: 'No vendor searched yet.', mark: 'dash' },
-    searching: { label: 'Finding vendors', description: 'Looking for vendors. No offer yet.', mark: 'ring' },
-    quoted: { label: 'Comparing offers', description: 'Offers received. Pick the best one.', mark: 'live' },
-    deal: { label: 'Vendor chosen', description: 'Vendor picked. Payment pending.', mark: 'check' },
-    paid: { label: 'Paid', description: 'Vendor paid. Done.', mark: 'done' },
+    drafting: { label: 'Not started', description: 'No offer yet.', mark: 'dash' },
+    searching: { label: 'Finding vendors', description: 'At least one offer. None chosen yet.', mark: 'live' },
+    deal: { label: 'Vendor chosen', description: 'A vendor is chosen.', mark: 'check' },
 };
 
 export const quoteMeta: Record<QuoteStatus, StatusMeta> = {
@@ -38,14 +37,33 @@ export const vendorMeta: Record<VendorStatus, StatusMeta> = {
 };
 
 export const eventMeta: Record<EventStatus, StatusMeta> = {
-    draft: { label: 'Draft', description: 'Not analyzed yet.', mark: 'dash' },
-    analyzed: { label: 'Analyzed', description: 'Vendor needs are listed. Procurement is running.', mark: 'ring' },
+    ongoing: { label: 'Not completed', description: 'The event is still being prepared.', mark: 'ring' },
     completed: { label: 'Completed', description: 'Event finished.', mark: 'done' },
 };
 
+/** Days left at or under which an event counts as urgent or as a warning. Matches RiskMonitor on the server. */
+export const URGENT_WITHIN_DAYS = 30;
+export const WARNING_WITHIN_DAYS = 60;
+
 export const riskMeta: Record<RiskLevel, StatusMeta> = {
     passed: { label: 'Date passed', description: 'The event date is behind you. Mark it completed or change the date.', mark: 'passed' },
-    urgent: { label: 'Urgent', description: '30 days or less to the event.', mark: 'alert' },
-    warning: { label: 'Warning', description: '60 days or less to the event.', mark: 'ring' },
+    urgent: { label: 'Urgent', description: `${URGENT_WITHIN_DAYS} days or less to the event.`, mark: 'alert' },
+    warning: { label: 'Warning', description: `${WARNING_WITHIN_DAYS} days or less to the event.`, mark: 'ring' },
     low: { label: 'On track', description: 'More than 60 days to the event.', mark: 'dash' },
 };
+
+/** Why an event got its deadline level, in one sentence, so the badge never stands alone. */
+export function riskReason(level: RiskLevel, daysRemaining: number): string {
+    const left = formatDaysRemaining(daysRemaining);
+
+    switch (level) {
+        case 'passed':
+            return `${left}. Mark it completed or change the date.`;
+        case 'urgent':
+            return `${left}. Urgent means ${URGENT_WITHIN_DAYS} days or less to the event.`;
+        case 'warning':
+            return `${left}. Warning means ${WARNING_WITHIN_DAYS} days or less to the event.`;
+        case 'low':
+            return `${left}. On track: more than ${WARNING_WITHIN_DAYS} days to the event.`;
+    }
+}

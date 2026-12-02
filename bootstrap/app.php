@@ -40,7 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 return $response;
             }
 
-            $home = $request->user()->is_admin || $request->user()->is_vendor ? 'vendors.index' : 'dashboard';
+            $home = $request->user()->is_admin || $request->user()->is_vendor ? 'vendors.index' : 'events.index';
 
             return to_route($home)->with('error', 'That page no longer exists.')->setStatusCode(303);
         });

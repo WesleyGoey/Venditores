@@ -35,24 +35,16 @@ test('it rejects a vendor need without category or budget', function () {
         ->assertSessionHasErrors(['category', 'allocated_budget']);
 });
 
-test('it updates only the procurement status', function () {
+test('the procurement status cannot be set by hand', function () {
     $need = VendorNeed::factory()->create(['category' => 'Venue']);
 
     $this->actingAs($need->event->user)
-        ->patch(route('events.vendor-needs.update', [$need->event, $need]), ['procurement_status' => 'paid'])
+        ->patch(route('events.vendor-needs.update', [$need->event, $need]), ['procurement_status' => 'deal', 'category' => 'Hall'])
         ->assertSessionHasNoErrors();
 
     expect($need->refresh())
-        ->procurement_status->toBe(ProcurementStatus::Paid)
-        ->category->toBe('Venue');
-});
-
-test('it rejects an unknown procurement status', function () {
-    $need = VendorNeed::factory()->create();
-
-    $this->actingAs($need->event->user)
-        ->patch(route('events.vendor-needs.update', [$need->event, $need]), ['procurement_status' => 'shipped'])
-        ->assertSessionHasErrors('procurement_status');
+        ->procurement_status->toBe(ProcurementStatus::Drafting)
+        ->category->toBe('Hall');
 });
 
 test('changing the budget manually clears the ai basis points', function () {
@@ -88,10 +80,10 @@ test('other users cannot change vendor needs', function () {
     $need = VendorNeed::factory()->create();
 
     $this->actingAs(User::factory()->create())
-        ->patch(route('events.vendor-needs.update', [$need->event, $need]), ['procurement_status' => 'paid'])
+        ->patch(route('events.vendor-needs.update', [$need->event, $need]), ['category' => 'Hijacked'])
         ->assertNotFound();
 
-    expect($need->refresh()->procurement_status)->toBe(ProcurementStatus::Drafting);
+    expect($need->refresh()->category)->not->toBe('Hijacked');
 });
 
 test('it deletes a vendor need', function () {

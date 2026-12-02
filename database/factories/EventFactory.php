@@ -26,7 +26,7 @@ class EventFactory extends Factory
             'location' => fake()->city(),
             'total_budget' => fake()->numberBetween(10, 500) * 1_000_000,
             'description' => fake()->sentence(),
-            'status' => EventStatus::Draft,
+            'status' => EventStatus::Ongoing,
         ];
     }
 
@@ -36,7 +36,6 @@ class EventFactory extends Factory
     public function analyzed(): static
     {
         return $this->state(fn (array $attributes) => [
-            'status' => EventStatus::Analyzed,
             'summary' => fake()->paragraph(),
             'scale' => 'medium',
             'estimated_attendees' => fake()->numberBetween(50, 2000),

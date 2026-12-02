@@ -63,30 +63,20 @@ class VendorNeed extends Model
     }
 
     /**
-     * Keep the procurement status in step after a quote was changed or deleted.
-     *
-     * Moving forward (a quote was chosen) is handled by the caller. This only
-     * steps back when the quote that justified the current status is gone:
-     * the chosen quote was un-chosen, or the last active offer was declined.
+     * Set the procurement status from the quotes: a chosen quote means "Vendor chosen",
+     * any quote means "Finding vendors", none means "Not started".
      */
-    public function stepBackAfterQuoteChange(?QuoteStatus $previousQuoteStatus): void
+    public function syncProcurementStatus(): void
     {
         $quoteStatuses = $this->quotes()->pluck('status');
 
-        if (
-            $this->procurement_status === ProcurementStatus::Deal
-            && $previousQuoteStatus === QuoteStatus::Accepted
-            && ! $quoteStatuses->contains(QuoteStatus::Accepted)
-        ) {
-            $this->update(['procurement_status' => ProcurementStatus::Quoted]);
-        }
-
-        if (
-            $this->procurement_status === ProcurementStatus::Quoted
-            && ! $quoteStatuses->contains(fn (QuoteStatus $status): bool => $status !== QuoteStatus::Rejected)
-        ) {
-            $this->update(['procurement_status' => ProcurementStatus::Searching]);
-        }
+        $this->update([
+            'procurement_status' => match (true) {
+                $quoteStatuses->contains(QuoteStatus::Accepted) => ProcurementStatus::Deal,
+                $quoteStatuses->isNotEmpty() => ProcurementStatus::Searching,
+                default => ProcurementStatus::Drafting,
+            },
+        ]);
     }
 
     /**

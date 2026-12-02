@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\ProcurementStatus;
 use App\Enums\QuoteStatus;
 use App\Http\Requests\StoreVendorNeedRequest;
 use App\Http\Requests\UpdateVendorNeedRequest;
@@ -57,10 +56,6 @@ class VendorNeedController extends Controller
                 ]),
             'relatedCategories' => VendorCategories::relatedTo($vendorNeed->category),
             'usedVendors' => $this->usedVendors($history->vendorsUsedBy($request->user(), $vendorNeed->id), $vendorNeed),
-            'procurementStatuses' => array_map(
-                fn (ProcurementStatus $status): array => ['value' => $status->value, 'label' => $status->label()],
-                ProcurementStatus::cases(),
-            ),
             'quoteStatuses' => array_map(
                 fn (QuoteStatus $status): array => ['value' => $status->value, 'label' => $status->label()],
                 QuoteStatus::cases(),

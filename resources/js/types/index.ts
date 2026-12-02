@@ -31,8 +31,8 @@ export interface FlashMessages {
     error?: string | null;
 }
 
-export type EventStatus = 'draft' | 'analyzed' | 'completed';
-export type ProcurementStatus = 'drafting' | 'searching' | 'quoted' | 'deal' | 'paid';
+export type EventStatus = 'ongoing' | 'completed';
+export type ProcurementStatus = 'drafting' | 'searching' | 'deal';
 export type QuoteStatus = 'pending' | 'accepted' | 'rejected';
 export type VendorStatus = 'pending' | 'approved' | 'rejected';
 export type RiskLevel = 'passed' | 'urgent' | 'warning' | 'low';

@@ -26,7 +26,7 @@ beforeEach(function () {
     Http::preventStrayRequests();
 });
 
-test('it finds vendors from web search results and moves a drafting need to searching', function () {
+test('it finds vendors from web search results without changing the need status', function () {
     $need = VendorNeed::factory()->for(Event::factory()->state(['location' => 'Surabaya']))->create([
         'category' => 'Catering',
         'procurement_status' => ProcurementStatus::Drafting,
@@ -55,7 +55,7 @@ test('it finds vendors from web search results and moves a drafting need to sear
         ->assertJsonCount(1, 'sources')
         ->assertJsonPath('sources.0.url', 'https://sedap.example');
 
-    expect($need->refresh()->procurement_status)->toBe(ProcurementStatus::Searching);
+    expect($need->refresh()->procurement_status)->toBe(ProcurementStatus::Drafting);
 
     Http::assertSent(fn(Request $request) => str_contains($request->url(), TAVILY_SEARCH)
         && $request->hasHeader('Authorization', 'Bearer testing-tavily-key')
@@ -66,20 +66,6 @@ test('it finds vendors from web search results and moves a drafting need to sear
     Http::assertSent(fn(Request $request) => str_contains($request->url(), geminiEndpoint())
         && ! isset($request['tools'])
         && str_contains($request['contents'][0]['parts'][0]['text'], 'Katering Sedap, box lunch halal. WA 0812.'));
-});
-
-test('it does not move a need that is already past drafting', function () {
-    $need = VendorNeed::factory()->create(['procurement_status' => ProcurementStatus::Quoted]);
-    Http::fake([
-        TAVILY_SEARCH => Http::response(tavilyResponse([tavilyPage()])),
-        geminiEndpoint() => Http::response(geminiResponse(['vendors' => [['name' => 'A']]])),
-    ]);
-
-    $this->actingAs($need->event->user)
-        ->postJson(route('events.vendor-needs.search.store', [$need->event, $need]))
-        ->assertOk();
-
-    expect($need->refresh()->procurement_status)->toBe(ProcurementStatus::Quoted);
 });
 
 test('it reports a readable error when the results hold no vendor', function () {

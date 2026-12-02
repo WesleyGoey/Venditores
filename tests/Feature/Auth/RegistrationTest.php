@@ -29,7 +29,7 @@ test('new users are registered in Supabase Auth and linked locally', function ()
     ]);
 
     $this->assertAuthenticated();
-    $response->assertRedirect(route('dashboard', absolute: false));
+    $response->assertRedirect(route('events.index', absolute: false));
 
     $user = User::where('email', 'test@example.com')->sole();
     expect($user->supabase_id)->toBe('7f0c3a4e-1111-4b2c-9d3e-5f6a7b8c9d0e')

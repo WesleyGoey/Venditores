@@ -1,42 +1,35 @@
 import BudgetSummary from '@/components/budget-summary';
 import Heading from '@/components/heading';
-import ProcurementStatusSelect from '@/components/procurement-status-select';
-import { EventStatusBadge, RiskBadge, VitalBadge } from '@/components/status-badges';
+import { EventStatusBadge, ProcurementStatusBadge, RiskBadge, VitalBadge } from '@/components/status-badges';
 import StatusGuide from '@/components/status-guide';
 import { Button } from '@/components/ui/button';
 import VendorNeedFormDialog from '@/components/vendor-need-form-dialog';
 import AppLayout from '@/layouts/app-layout';
-import { formatDate, formatDateTime, formatDaysRemaining, formatPercentage, formatRupiah } from '@/lib/format';
-import { type Option, type ProcurementStatus, type RiskAssessment, type VenditoresEvent } from '@/types';
+import { formatDate, formatDateTime, formatPercentage, formatRupiah } from '@/lib/format';
+import { riskReason } from '@/lib/status-meta';
+import { type RiskAssessment, type VenditoresEvent } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
 import { CheckCircle2, ChevronRight, FileText, LoaderCircle, Pencil, Plus, RotateCcw, ScanText, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
-
 interface ShowEventProps {
     event: VenditoresEvent;
     risk: RiskAssessment;
-    procurementStatuses: Option<ProcurementStatus>[];
 }
-
 
 /** Need, budget share, status and offers share one grid so the column header lines up with every row. */
 const needGrid = 'lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_12rem_8rem]';
 
-
-export default function ShowEvent({ event, risk, procurementStatuses }: ShowEventProps) {
+export default function ShowEvent({ event, risk }: ShowEventProps) {
     const [analyzing, setAnalyzing] = useState(false);
-
 
     const allocatedBudget = event.vendor_needs.reduce((total, need) => total + need.allocated_budget, 0);
     const isCompleted = event.status === 'completed';
-
 
     const analyze = () => {
         if (event.vendor_needs.length > 0 && !confirm('Analyzing again replaces all vendor needs and their quotes. Continue?')) {
             return;
         }
-
 
         router.post(
             route('events.analysis.store', event.id),
@@ -49,16 +42,13 @@ export default function ShowEvent({ event, risk, procurementStatuses }: ShowEven
         );
     };
 
-
     const deleteEvent = () => {
         if (confirm(`Delete "${event.name}" and all its vendor needs and quotes?`)) {
             router.delete(route('events.destroy', event.id));
         }
     };
 
-
     const complete = () => router.post(route('events.completion.store', event.id), {}, { preserveScroll: true });
-
 
     return (
         <AppLayout>
@@ -92,12 +82,12 @@ export default function ShowEvent({ event, risk, procurementStatuses }: ShowEven
                 {isCompleted ? (
                     <Button variant="outline" onClick={() => router.delete(route('events.completion.destroy', event.id), { preserveScroll: true })}>
                         <RotateCcw />
-                        Reopen
+                        Mark as not completed
                     </Button>
                 ) : (
                     <Button variant="outline" onClick={complete}>
                         <CheckCircle2 />
-                        Mark completed
+                        Mark as completed
                     </Button>
                 )}
                 <Button variant="outline" className="text-destructive hover:text-destructive" onClick={deleteEvent}>
@@ -105,7 +95,6 @@ export default function ShowEvent({ event, risk, procurementStatuses }: ShowEven
                     Delete
                 </Button>
             </Heading>
-
 
             <section className="sheet grid rounded-2xl md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                 <div className="space-y-4 p-5 sm:p-6">
@@ -135,7 +124,6 @@ export default function ShowEvent({ event, risk, procurementStatuses }: ShowEven
                         event.description && <p className="text-muted-foreground max-w-prose text-sm">{event.description}</p>
                     )}
 
-
                     {event.has_proposal ? (
                         <Button variant={event.analyzed_at ? 'outline' : 'default'} onClick={analyze} disabled={analyzing}>
                             {analyzing ? <LoaderCircle className="animate-spin" /> : <ScanText />}
@@ -151,23 +139,22 @@ export default function ShowEvent({ event, risk, procurementStatuses }: ShowEven
                     )}
                 </div>
 
-
                 <div className="border-foreground/10 space-y-3 border-t p-5 sm:p-6 md:border-t-0 md:border-l">
                     <h2 className="font-display text-lg font-semibold">Deadline</h2>
                     {isCompleted ? (
                         <p className="text-muted-foreground text-sm">The event is completed, so there is no deadline to watch.</p>
                     ) : (
                         <>
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <div className="space-y-1">
                                 <RiskBadge level={risk.level} className="text-sm" />
-                                <span className="text-muted-foreground text-sm">{formatDaysRemaining(risk.days_remaining)}</span>
+                                <p className="text-muted-foreground text-sm">{riskReason(risk.level, risk.days_remaining)}</p>
                             </div>
                             {risk.level === 'passed' ? (
                                 <div className="space-y-3 text-sm">
                                     <p>The date is behind you. Close the event, or change the date if it moved.</p>
                                     <div className="flex flex-wrap gap-2">
                                         <Button size="sm" onClick={complete}>
-                                            Mark completed
+                                            Mark as completed
                                         </Button>
                                         <Button size="sm" variant="outline" asChild>
                                             <Link href={route('events.edit', event.id)}>Change the date</Link>
@@ -189,7 +176,6 @@ export default function ShowEvent({ event, risk, procurementStatuses }: ShowEven
                     )}
                 </div>
             </section>
-
 
             <section className="sheet mt-6 overflow-hidden rounded-2xl" aria-labelledby="vendor-needs">
                 <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 sm:px-6">
@@ -213,7 +199,6 @@ export default function ShowEvent({ event, risk, procurementStatuses }: ShowEven
                     <BudgetSummary total={event.total_budget} allocated={allocatedBudget} />
                 </div>
 
-
                 {event.vendor_needs.length === 0 ? (
                     <p className="border-foreground/10 text-muted-foreground border-t px-5 py-8 text-sm sm:px-6">
                         No vendor needs yet. {event.has_proposal ? 'Analyze the proposal above' : 'Upload a proposal'} or add one with Add need.
@@ -232,7 +217,6 @@ export default function ShowEvent({ event, risk, procurementStatuses }: ShowEven
                             {event.vendor_needs.map((need) => {
                                 const share = event.total_budget > 0 ? Math.min(100, (need.allocated_budget / event.total_budget) * 100) : 0;
                                 const needUrl = route('events.vendor-needs.show', [event.id, need.id]);
-
 
                                 return (
                                     <li key={need.id} className={`grid gap-x-6 gap-y-3 px-5 py-4 sm:px-6 lg:items-center ${needGrid}`}>
@@ -258,12 +242,7 @@ export default function ShowEvent({ event, risk, procurementStatuses }: ShowEven
                                                 <div className="bg-primary h-full rounded-full" style={{ width: `${share}%` }} />
                                             </div>
                                         </div>
-                                        <ProcurementStatusSelect
-                                            eventId={event.id}
-                                            vendorNeedId={need.id}
-                                            value={need.procurement_status}
-                                            options={procurementStatuses}
-                                        />
+                                        <ProcurementStatusBadge status={need.procurement_status} />
                                         <Link
                                             href={needUrl}
                                             className="text-muted-foreground hover:text-foreground flex min-h-11 items-center justify-between gap-2 text-xs lg:justify-end"

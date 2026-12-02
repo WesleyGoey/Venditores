@@ -6,8 +6,8 @@ use App\Models\Quote;
 use App\Models\User;
 use App\Models\VendorNeed;
 
-test('adding a quote records it and moves the need to quoted', function () {
-    $need = VendorNeed::factory()->create(['procurement_status' => ProcurementStatus::Searching]);
+test('adding a quote records it and moves a not started need to finding vendors', function () {
+    $need = VendorNeed::factory()->create();
 
     $this->actingAs($need->event->user)
         ->post(route('events.vendor-needs.quotes.store', [$need->event, $need]), [
@@ -22,11 +22,13 @@ test('adding a quote records it and moves the need to quoted', function () {
         ->vendor_name->toBe('PT Suara Jaya')
         ->price->toBe(9_000_000)
         ->status->toBe(QuoteStatus::Pending)
-        ->and($need->refresh()->procurement_status)->toBe(ProcurementStatus::Quoted);
+        ->and($need->refresh()->procurement_status)->toBe(ProcurementStatus::Searching);
 });
 
-test('adding a quote does not move a need that already has a deal', function () {
-    $need = VendorNeed::factory()->create(['procurement_status' => ProcurementStatus::Deal]);
+test('adding a quote does not move a need that already has a chosen vendor', function () {
+    $need = VendorNeed::factory()->create();
+    Quote::factory()->for($need)->create(['status' => QuoteStatus::Accepted]);
+    $need->syncProcurementStatus();
 
     $this->actingAs($need->event->user)
         ->post(route('events.vendor-needs.quotes.store', [$need->event, $need]), [
@@ -108,7 +110,7 @@ test('it deletes a quote', function () {
     $this->assertModelMissing($quote);
 });
 
-test('un-choosing the accepted quote steps the need back to quoted', function () {
+test('un-choosing the only chosen quote steps the need back to finding vendors', function () {
     $quote = Quote::factory()->create(['status' => QuoteStatus::Accepted]);
     $need = $quote->vendorNeed;
     $need->update(['procurement_status' => ProcurementStatus::Deal]);
@@ -116,13 +118,13 @@ test('un-choosing the accepted quote steps the need back to quoted', function ()
     $this->actingAs($need->event->user)
         ->patch(route('events.vendor-needs.quotes.update', [$need->event, $need, $quote]), ['status' => 'pending']);
 
-    expect($need->refresh()->procurement_status)->toBe(ProcurementStatus::Quoted);
+    expect($need->refresh()->procurement_status)->toBe(ProcurementStatus::Searching);
 });
 
-test('declining the last active quote steps the need back to searching', function () {
+test('a need whose quotes are all declined is still finding vendors', function () {
     $quote = Quote::factory()->create(['status' => QuoteStatus::Pending]);
     $need = $quote->vendorNeed;
-    $need->update(['procurement_status' => ProcurementStatus::Quoted]);
+    $need->update(['procurement_status' => ProcurementStatus::Searching]);
 
     $this->actingAs($need->event->user)
         ->patch(route('events.vendor-needs.quotes.update', [$need->event, $need, $quote]), ['status' => 'rejected']);
@@ -130,9 +132,10 @@ test('declining the last active quote steps the need back to searching', functio
     expect($need->refresh()->procurement_status)->toBe(ProcurementStatus::Searching);
 });
 
-test('deleting the chosen quote steps a deal back to searching when nothing else is left', function () {
+test('deleting the chosen quote steps the need back to finding vendors when other offers are left', function () {
     $quote = Quote::factory()->create(['status' => QuoteStatus::Accepted]);
     $need = $quote->vendorNeed;
+    Quote::factory()->for($need)->create(['status' => QuoteStatus::Pending]);
     $need->update(['procurement_status' => ProcurementStatus::Deal]);
 
     $this->actingAs($need->event->user)
@@ -141,15 +144,15 @@ test('deleting the chosen quote steps a deal back to searching when nothing else
     expect($need->refresh()->procurement_status)->toBe(ProcurementStatus::Searching);
 });
 
-test('a paid need is never stepped back', function () {
+test('deleting the last quote steps the need back to not started', function () {
     $quote = Quote::factory()->create(['status' => QuoteStatus::Accepted]);
     $need = $quote->vendorNeed;
-    $need->update(['procurement_status' => ProcurementStatus::Paid]);
+    $need->update(['procurement_status' => ProcurementStatus::Deal]);
 
     $this->actingAs($need->event->user)
         ->delete(route('events.vendor-needs.quotes.destroy', [$need->event, $need, $quote]));
 
-    expect($need->refresh()->procurement_status)->toBe(ProcurementStatus::Paid);
+    expect($need->refresh()->procurement_status)->toBe(ProcurementStatus::Drafting);
 });
 
 test('choosing a quote sends the quote chosen before back to pending', function () {

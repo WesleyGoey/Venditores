@@ -5,17 +5,15 @@ import { Check } from 'lucide-react';
 
 interface ProcurementStepperProps {
     status: ProcurementStatus;
-    /** When given, each step is a button that sets the status, so the page needs no second status control. */
-    onSelect?: (status: ProcurementStatus) => void;
 }
 
-/** Where a vendor need is in the pipeline. */
-export default function ProcurementStepper({ status, onSelect }: ProcurementStepperProps) {
+/** Where a vendor need is in the pipeline. Read-only: the status follows the need's quotes. */
+export default function ProcurementStepper({ status }: ProcurementStepperProps) {
     const currentIndex = procurementOrder.indexOf(status);
 
     return (
         <div className="space-y-3">
-            <ol className="grid grid-cols-5" aria-label="Procurement status">
+            <ol className="grid grid-cols-3" aria-label="Procurement status">
                 {procurementOrder.map((step, index) => {
                     const done = index < currentIndex;
                     const active = index === currentIndex;
@@ -57,21 +55,9 @@ export default function ProcurementStepper({ status, onSelect }: ProcurementStep
 
                     return (
                         <li key={step} className="flex">
-                            {onSelect ? (
-                                <button
-                                    type="button"
-                                    onClick={() => !active && onSelect(step)}
-                                    aria-current={active ? 'step' : undefined}
-                                    title={active ? procurementMeta[step].description : `Set to ${procurementMeta[step].label}`}
-                                    className="focus-visible:ring-ring flex min-h-11 w-full cursor-pointer flex-col items-center gap-1.5 rounded-lg py-1 text-center transition-colors hover:bg-white/50 focus-visible:ring-2 focus-visible:outline-none"
-                                >
-                                    {content}
-                                </button>
-                            ) : (
-                                <span aria-current={active ? 'step' : undefined} className="flex w-full flex-col items-center gap-1.5 text-center">
-                                    {content}
-                                </span>
-                            )}
+                            <span aria-current={active ? 'step' : undefined} className="flex w-full flex-col items-center gap-1.5 text-center">
+                                {content}
+                            </span>
                         </li>
                     );
                 })}

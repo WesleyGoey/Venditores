@@ -318,7 +318,7 @@ function Hero({ cta, signedIn }: { cta: string; signedIn: boolean }) {
                 </p>
                 <div className="rise mt-8 flex flex-wrap gap-3" style={{ '--d': 3 } as React.CSSProperties}>
                     <Link href={cta} className={`${primaryButton} px-6 py-3`}>
-                        {signedIn ? 'Open dashboard' : 'Upload a proposal'}
+                        {signedIn ? 'Open your events' : 'Upload a proposal'}
                         <ArrowRight className="size-4" />
                     </Link>
                     <a href="#example" className={`${ghostButton} px-6 py-3`}>
@@ -537,7 +537,7 @@ function Closing({ cta, signedIn }: { cta: string; signedIn: boolean }) {
                     </h2>
                     <p className="text-foreground/75 mx-auto mt-5 max-w-sm">Upload a proposal and watch the sheet fill in for your own event.</p>
                     <Link href={cta} className={`${primaryButton} mt-8 px-7 py-3.5`}>
-                        {signedIn ? 'Open dashboard' : 'Create your account'}
+                        {signedIn ? 'Open your events' : 'Create your account'}
                         <ArrowRight className="size-4" />
                     </Link>
                 </div>
@@ -549,7 +549,7 @@ function Closing({ cta, signedIn }: { cta: string; signedIn: boolean }) {
 export default function Welcome() {
     const { auth } = usePage<SharedData>().props;
     const signedIn = Boolean(auth.user);
-    const cta = signedIn ? route('dashboard') : route('register');
+    const cta = signedIn ? route('events.index') : route('register');
 
     return (
         <>
@@ -577,8 +577,8 @@ export default function Welcome() {
                         </nav>
                         <div className="flex items-center justify-end gap-1 text-sm font-medium">
                             {signedIn ? (
-                                <Link href={route('dashboard')} className={`${primaryButton} px-4 py-1.5`}>
-                                    Dashboard
+                                <Link href={route('events.index')} className={`${primaryButton} px-4 py-1.5`}>
+                                    Events
                                 </Link>
                             ) : (
                                 <>

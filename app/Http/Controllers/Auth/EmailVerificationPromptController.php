@@ -27,13 +27,13 @@ class EmailVerificationPromptController extends Controller
             if ($confirmedAt !== null) {
                 $user->forceFill(['email_verified_at' => $confirmedAt])->save();
 
-                return redirect()->intended(route('dashboard', absolute: false))
+                return redirect()->intended(route('events.index', absolute: false))
                     ->with('success', 'Email confirmed. Your account is ready, start by creating your first event.');
             }
         }
 
         return $user->hasVerifiedEmail()
-                    ? redirect()->intended(route('dashboard', absolute: false))
+                    ? redirect()->intended(route('events.index', absolute: false))
                     : Inertia::render('auth/verify-email', ['status' => $request->session()->get('status')]);
     }
 }

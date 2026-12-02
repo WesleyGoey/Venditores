@@ -26,7 +26,7 @@ test('an email confirmed in Supabase is marked verified', function () {
 
     $response = $this->actingAs($user)->get('/verify-email');
 
-    $response->assertRedirect(route('dashboard', absolute: false));
+    $response->assertRedirect(route('events.index', absolute: false));
     $response->assertSessionHas('success');
     expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
 });

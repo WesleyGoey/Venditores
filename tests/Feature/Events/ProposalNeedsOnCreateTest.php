@@ -106,7 +106,7 @@ describe('creating the event', function () {
 
         $event = $user->events()->sole();
         expect($event)
-            ->status->toBe(EventStatus::Analyzed)
+            ->status->toBe(EventStatus::Ongoing)
             ->summary->toBe('A national programming competition.')
             ->scale->toBe('medium')
             ->estimated_attendees->toBe(250)
@@ -128,7 +128,7 @@ describe('creating the event', function () {
         $this->actingAs($user)->post(route('events.store'), createWithNeeds(['vendor_needs' => [], 'summary' => null, 'scale' => null, 'estimated_attendees' => null]));
 
 
-        expect($user->events()->sole())->status->toBe(EventStatus::Draft)
+        expect($user->events()->sole())->status->toBe(EventStatus::Ongoing)
             ->and($user->events()->sole()->vendorNeeds()->count())->toBe(0);
     });
 

@@ -176,7 +176,7 @@ describe('what users see', function () {
     test('vendor accounts are sent to their vendors instead of the committee screens', function () {
         $owner = User::factory()->vendor()->create();
 
-        $this->actingAs($owner)->get(route('dashboard'))->assertRedirect(route('vendors.index'));
+        $this->actingAs($owner)->get(route('events.index'))->assertRedirect(route('vendors.index'));
         $this->actingAs($owner)->get(route('events.index'))->assertRedirect(route('vendors.index'));
         $this->actingAs($owner)->get(route('history'))->assertRedirect(route('vendors.index'));
     });

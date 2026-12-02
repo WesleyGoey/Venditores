@@ -2,22 +2,21 @@
 
 namespace App\Enums;
 
+/**
+ * Follows the need's quotes by itself: see VendorNeed::syncProcurementStatus().
+ */
 enum ProcurementStatus: string
 {
     case Drafting = 'drafting';
     case Searching = 'searching';
-    case Quoted = 'quoted';
     case Deal = 'deal';
-    case Paid = 'paid';
 
     public function label(): string
     {
         return match ($this) {
             self::Drafting => 'Not started',
             self::Searching => 'Finding vendors',
-            self::Quoted => 'Comparing offers',
             self::Deal => 'Vendor chosen',
-            self::Paid => 'Paid',
         };
     }
 
@@ -27,11 +26,9 @@ enum ProcurementStatus: string
     public function description(): string
     {
         return match ($this) {
-            self::Drafting => 'No vendor searched yet.',
-            self::Searching => 'Looking for vendors. No offer yet.',
-            self::Quoted => 'Offers received. Pick the best one.',
-            self::Deal => 'Vendor picked. Payment pending.',
-            self::Paid => 'Vendor paid. Done.',
+            self::Drafting => 'No offer yet.',
+            self::Searching => 'At least one offer. None chosen yet.',
+            self::Deal => 'A vendor is chosen.',
         };
     }
 
@@ -40,6 +37,6 @@ enum ProcurementStatus: string
      */
     public function isSecured(): bool
     {
-        return in_array($this, [self::Deal, self::Paid], true);
+        return $this === self::Deal;
     }
 }

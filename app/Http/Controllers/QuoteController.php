@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\ProcurementStatus;
 use App\Enums\QuoteStatus;
 use App\Http\Requests\StoreQuoteRequest;
 use App\Http\Requests\UpdateQuoteRequest;
@@ -28,9 +27,7 @@ class QuoteController extends Controller
             $this->unchooseOthers($vendorNeed, $quote);
         }
 
-        if (in_array($vendorNeed->procurement_status, [ProcurementStatus::Drafting, ProcurementStatus::Searching], true)) {
-            $vendorNeed->update(['procurement_status' => ProcurementStatus::Quoted]);
-        }
+        $vendorNeed->syncProcurementStatus();
 
         return back()->with('success', 'Quote added.');
     }
@@ -41,7 +38,6 @@ class QuoteController extends Controller
     public function update(UpdateQuoteRequest $request, Event $event, VendorNeed $vendorNeed, Quote $quote): RedirectResponse
     {
         $quote->fill($request->validated());
-        $previousStatus = $quote->getOriginal('status');
 
         if ($quote->isDirty('price') && $quote->spec_score !== null) {
             $quote->fill($this->calculator->calculate($quote->spec_score, $quote->price, $vendorNeed->allocated_budget));
@@ -53,12 +49,8 @@ class QuoteController extends Controller
             $this->unchooseOthers($vendorNeed, $quote);
         }
 
-        if ($quote->wasChanged('status') && $quote->status === QuoteStatus::Accepted && ! $vendorNeed->procurement_status->isSecured()) {
-            $vendorNeed->update(['procurement_status' => ProcurementStatus::Deal]);
-        }
-
         if ($quote->wasChanged('status')) {
-            $vendorNeed->stepBackAfterQuoteChange($previousStatus);
+            $vendorNeed->syncProcurementStatus();
         }
 
         return back()->with('success', 'Quote updated.');
@@ -71,11 +63,9 @@ class QuoteController extends Controller
     {
         Gate::authorize('update', $event);
 
-        $previousStatus = $quote->status;
-
         $quote->delete();
 
-        $vendorNeed->stepBackAfterQuoteChange($previousStatus);
+        $vendorNeed->syncProcurementStatus();
 
         return back()->with('success', 'Quote deleted.');
     }

@@ -231,7 +231,7 @@ describe('reviewing a vendor the user entered themselves', function () {
     });
 
     test('a vendor of an event that is not completed cannot be reviewed yet', function () {
-        $this->actingAs(chosenVendor('AW Catering', EventStatus::Analyzed))
+        $this->actingAs(chosenVendor('AW Catering', EventStatus::Ongoing))
             ->put(route('vendor-reviews.store'), ['name' => 'AW Catering', 'rating' => 5])
             ->assertForbidden();
 
@@ -249,9 +249,9 @@ describe('reviewing a vendor the user entered themselves', function () {
 });
 
 describe('admin', function () {
-    test('an admin is sent to the vendors page instead of events, dashboard and history', function (string $route) {
+    test('an admin is sent to the vendors page instead of events and history', function (string $route) {
         $this->actingAs(User::factory()->admin()->create())->get(route($route))->assertRedirect(route('vendors.index'));
-    })->with(['dashboard', 'events.index', 'events.create', 'history']);
+    })->with(['events.index', 'events.create', 'history']);
 
     test('an admin cannot review vendors', function () {
         $vendor = RecommendedVendor::factory()->create();

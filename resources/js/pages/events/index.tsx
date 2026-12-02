@@ -6,11 +6,11 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
 import { formatDate, formatPercentage, formatRupiah } from '@/lib/format';
+import { riskReason } from '@/lib/status-meta';
 import { type EventStatus, type RiskLevel } from '@/types';
 import { Head, Link } from '@inertiajs/react';
 import { CalendarPlus, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
-
 
 interface EventListItem {
     id: number;
@@ -22,11 +22,10 @@ interface EventListItem {
     status: EventStatus;
     vendor_needs_count: number;
     risk_level: RiskLevel;
+    days_remaining: number;
 }
 
-
 type Sort = 'date_asc' | 'date_desc' | 'name_asc' | 'name_desc' | 'budget_desc' | 'budget_asc';
-
 
 const sortOptions: { value: Sort; label: string }[] = [
     { value: 'date_asc', label: 'Date: soonest first' },
@@ -37,14 +36,11 @@ const sortOptions: { value: Sort; label: string }[] = [
     { value: 'budget_asc', label: 'Budget: low to high' },
 ];
 
-
 const statusOptions: { value: EventStatus | 'all'; label: string }[] = [
     { value: 'all', label: 'All statuses' },
-    { value: 'draft', label: 'Draft' },
-    { value: 'analyzed', label: 'Analyzed' },
+    { value: 'ongoing', label: 'Not completed' },
     { value: 'completed', label: 'Completed' },
 ];
-
 
 const compare: Record<Sort, (a: EventListItem, b: EventListItem) => number> = {
     date_asc: (a, b) => a.event_date.localeCompare(b.event_date),
@@ -55,20 +51,16 @@ const compare: Record<Sort, (a: EventListItem, b: EventListItem) => number> = {
     budget_asc: (a, b) => a.total_budget - b.total_budget,
 };
 
-
 /** One ruled row per event, in the same column grid as the landing page's budget sheet. */
 const rowGrid = 'md:grid-cols-[minmax(0,1.6fr)_8rem_minmax(0,1.2fr)_10rem]';
-
 
 export default function EventsIndex({ events }: { events: EventListItem[] }) {
     const [query, setQuery] = useState('');
     const [status, setStatus] = useState<EventStatus | 'all'>('all');
     const [sort, setSort] = useState<Sort>('date_asc');
 
-
     const shown = useMemo(() => {
         const needle = query.trim().toLowerCase();
-
 
         return events
             .filter(
@@ -78,7 +70,6 @@ export default function EventsIndex({ events }: { events: EventListItem[] }) {
             )
             .sort(compare[sort]);
     }, [events, query, status, sort]);
-
 
     return (
         <AppLayout>
@@ -91,7 +82,6 @@ export default function EventsIndex({ events }: { events: EventListItem[] }) {
                     </Link>
                 </Button>
             </Heading>
-
 
             {events.length > 0 && (
                 <div className="mb-4 flex flex-col gap-2 sm:flex-row">
@@ -120,7 +110,6 @@ export default function EventsIndex({ events }: { events: EventListItem[] }) {
                     <SortSelect value={sort} onChange={setSort} options={sortOptions} />
                 </div>
             )}
-
 
             {events.length === 0 ? (
                 <div className="sheet rounded-2xl px-6 py-10">
@@ -158,7 +147,6 @@ export default function EventsIndex({ events }: { events: EventListItem[] }) {
                         {shown.map((event) => {
                             const share = event.total_budget > 0 ? Math.min(100, (event.allocated_budget / event.total_budget) * 100) : 0;
 
-
                             return (
                                 <li key={event.id}>
                                     <Link
@@ -166,8 +154,16 @@ export default function EventsIndex({ events }: { events: EventListItem[] }) {
                                         className={`grid gap-x-6 gap-y-2 px-5 py-4 transition-colors hover:bg-white/50 md:items-center ${rowGrid}`}
                                     >
                                         <span className="min-w-0">
-                                            <span className="block leading-snug font-semibold">{event.name}</span>
+                                            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                                <span className="leading-snug font-semibold">{event.name}</span>
+                                                {event.status !== 'completed' && event.risk_level !== 'low' && <RiskBadge level={event.risk_level} />}
+                                            </span>
                                             {event.location && <span className="text-muted-foreground block truncate text-xs">{event.location}</span>}
+                                            {event.status !== 'completed' && event.risk_level !== 'low' && (
+                                                <span className="text-muted-foreground mt-0.5 block text-xs">
+                                                    {riskReason(event.risk_level, event.days_remaining)}
+                                                </span>
+                                            )}
                                         </span>
                                         <span className="text-sm tabular-nums">{formatDate(event.event_date)}</span>
                                         <span className="min-w-0 space-y-1.5">
@@ -181,9 +177,8 @@ export default function EventsIndex({ events }: { events: EventListItem[] }) {
                                                 <span className="bg-primary block h-full rounded-full" style={{ width: `${share}%` }} />
                                             </span>
                                         </span>
-                                        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                        <span>
                                             <EventStatusBadge status={event.status} />
-                                            {event.status !== 'completed' && event.risk_level !== 'low' && <RiskBadge level={event.risk_level} />}
                                         </span>
                                     </Link>
                                 </li>

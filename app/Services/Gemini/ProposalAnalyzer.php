@@ -4,7 +4,6 @@
 namespace App\Services\Gemini;
 
 
-use App\Enums\EventStatus;
 use App\Enums\ProcurementStatus;
 use App\Exceptions\GeminiException;
 use App\Models\Event;
@@ -132,7 +131,6 @@ class ProposalAnalyzer
 
 
             $event->update([
-                'status' => EventStatus::Analyzed,
                 'summary' => Str::limit((string) ($analysis['summary'] ?? ''), 2000, ''),
                 'scale' => $this->validScale($analysis['scale'] ?? null),
                 'estimated_attendees' => is_numeric($analysis['estimated_attendees'] ?? null)

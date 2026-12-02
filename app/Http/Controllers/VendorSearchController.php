@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\ProcurementStatus;
 use App\Models\Event;
 use App\Models\VendorNeed;
 use App\Services\Gemini\VendorFinder;
@@ -24,10 +23,6 @@ class VendorSearchController extends Controller
         ]);
 
         $result = $finder->find($vendorNeed, $validated['keywords'] ?? null);
-
-        if ($vendorNeed->procurement_status === ProcurementStatus::Drafting) {
-            $vendorNeed->update(['procurement_status' => ProcurementStatus::Searching]);
-        }
 
         return response()->json($result);
     }

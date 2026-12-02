@@ -15,9 +15,8 @@ interface Destination {
     href: string;
 }
 
-/** The committee's four places. The admin only runs the vendor directory, so it gets no nav at all. */
+/** The committee's three places. The admin only runs the vendor directory, so it gets no nav at all. */
 const committeeNav: Destination[] = [
-    { title: 'Dashboard', href: '/dashboard' },
     { title: 'Events', href: '/events' },
     { title: 'Vendors', href: '/vendors' },
     { title: 'History', href: '/history' },
@@ -39,7 +38,7 @@ export function AppTopbar() {
     const getInitials = useInitials();
     const hasNav = !auth.user.is_admin && !auth.user.is_vendor;
     const nav = hasNav ? committeeNav : [];
-    const home = hasNav ? '/dashboard' : '/vendors';
+    const home = hasNav ? '/events' : '/vendors';
 
     return (
         <header className="glass sticky top-3 z-30 mx-auto mt-3 grid w-[calc(100%-1.5rem)] max-w-6xl grid-cols-[1fr_auto] items-center gap-2 rounded-full px-3 py-2 sm:w-[calc(100%-3rem)] sm:px-4 md:grid-cols-[1fr_auto_1fr]">

@@ -4,15 +4,13 @@ namespace App\Enums;
 
 enum EventStatus: string
 {
-    case Draft = 'draft';
-    case Analyzed = 'analyzed';
+    case Ongoing = 'ongoing';
     case Completed = 'completed';
 
     public function label(): string
     {
         return match ($this) {
-            self::Draft => 'Draft',
-            self::Analyzed => 'Analyzed',
+            self::Ongoing => 'Not completed',
             self::Completed => 'Completed',
         };
     }

@@ -22,16 +22,14 @@ class EventCompletionController extends Controller
     }
 
     /**
-     * Reopen a completed event.
+     * Mark a completed event as not completed.
      */
     public function destroy(Event $event): RedirectResponse
     {
         Gate::authorize('update', $event);
 
-        $event->update([
-            'status' => $event->analyzed_at !== null ? EventStatus::Analyzed : EventStatus::Draft,
-        ]);
+        $event->update(['status' => EventStatus::Ongoing]);
 
-        return back()->with('success', 'Event reopened.');
+        return back()->with('success', 'Event marked as not completed.');
     }
 }

@@ -40,7 +40,7 @@ test('it creates vendor needs with rupiah allocations from gemini percentages', 
 
     $event->refresh();
     expect($event)
-        ->status->toBe(EventStatus::Analyzed)
+        ->status->toBe(EventStatus::Ongoing)
         ->scale->toBe('medium')
         ->estimated_attendees->toBe(800)
         ->analyzed_at->not->toBeNull();
@@ -103,7 +103,7 @@ test('it shows an error and keeps the event unchanged when gemini fails', functi
 
     Http::assertSentCount(3);
     $this->assertModelExists($existingNeed);
-    expect($event->refresh()->status)->toBe(EventStatus::Draft);
+    expect($event->refresh()->status)->toBe(EventStatus::Ongoing);
 });
 
 test('it rejects gemini results without vendor needs', function () {
@@ -116,7 +116,7 @@ test('it rejects gemini results without vendor needs', function () {
         ->post(route('events.analysis.store', $event))
         ->assertSessionHas('error', 'Gemini returned an unusable result: no vendor needs were returned.');
 
-    expect($event->refresh()->status)->toBe(EventStatus::Draft);
+    expect($event->refresh()->status)->toBe(EventStatus::Ongoing);
 });
 
 test('it asks for a proposal before analyzing', function () {

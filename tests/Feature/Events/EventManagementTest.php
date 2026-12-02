@@ -54,7 +54,7 @@ describe('store', function () {
         expect($event)
             ->name->toBe('Tech Fest')
             ->total_budget->toBe(150_000_000)
-            ->status->toBe(EventStatus::Draft)
+            ->status->toBe(EventStatus::Ongoing)
             ->proposal_original_name->toBe('proposal.pdf');
         Storage::disk('local')->assertExists($event->proposal_path);
     });
@@ -183,7 +183,7 @@ describe('completion', function () {
         expect($event->refresh()->status)->toBe(EventStatus::Completed);
 
         $this->actingAs($event->user)->delete(route('events.completion.destroy', $event));
-        expect($event->refresh()->status)->toBe(EventStatus::Analyzed);
+        expect($event->refresh()->status)->toBe(EventStatus::Ongoing);
     });
 });
 
@@ -230,7 +230,7 @@ test('a page that no longer exists sends an Inertia visit to the dashboard with 
 
     $this->actingAs($user)
         ->get(route('events.show', $id), $inertia)
-        ->assertRedirect(route('dashboard'))
+        ->assertRedirect(route('events.index'))
         ->assertSessionHas('error', 'That page no longer exists.');
 
     $this->actingAs($user)->get(route('events.show', $id))->assertNotFound();
