@@ -17,6 +17,7 @@ $vendorData = fn (array $overrides = []): array => [
     'contact' => '0812-0000-0001',
     'website' => 'https://example.com',
     'price_estimate' => 40_000_000,
+    'unit' => 'event',
     ...$overrides,
 ];
 
@@ -25,7 +26,7 @@ describe('directory', function () {
         $this->get(route('vendors.index'))->assertRedirect(route('login'));
     });
 
-    test('users see the recommended vendors with their rating but not the user vendors', function () {
+    test('users see the recommended vendors with their rating', function () {
         $vendor = RecommendedVendor::factory()->create();
         $vendor->reviews()->create(['user_id' => User::factory()->create()->id, 'rating' => 4]);
         $vendor->reviews()->create(['user_id' => User::factory()->create()->id, 'rating' => 5]);
@@ -38,35 +39,35 @@ describe('directory', function () {
                 ->has('vendors', 1)
                 ->where('vendors.0.rating', 4.5)
                 ->where('vendors.0.reviews_count', 2)
-                ->where('userVendors', null));
+                ->missing('userVendors'));
     });
 
-    test('the admin also sees the vendors users added, separate from the recommended list', function () {
+    test('the admin sees the recommended list and the approval queue, not the vendors users typed in', function () {
         RecommendedVendor::factory()->create();
-        $need = VendorNeed::factory()->create(['category' => 'Venue']);
-        Quote::factory()->for($need)->create(['vendor_name' => 'User Added Hall']);
+        Quote::factory()->create(['vendor_name' => 'User Added Hall']);
 
         $this->actingAs(User::factory()->admin()->create())
             ->get(route('vendors.index'))
             ->assertInertia(fn (Assert $page) => $page
                 ->has('vendors', 1)
-                ->has('userVendors', 1)
-                ->where('userVendors.0.name', 'User Added Hall')
-                ->where('userVendors.0.category', 'Venue')
-                ->where('userVendors.0.user', $need->event->user->name));
+                ->has('pendingVendors', 0)
+                ->missing('userVendors'));
     });
 });
 
 describe('managing', function () use ($vendorData) {
-    test('the admin can add, edit and delete a recommended vendor', function () use ($vendorData) {
+    test('the admin can edit and delete a recommended vendor but no longer adds one', function () use ($vendorData) {
         $admin = User::factory()->admin()->create();
+        $vendor = RecommendedVendor::factory()->create();
 
-        $this->actingAs($admin)->post(route('vendors.store'), $vendorData())->assertSessionHas('success');
-        $vendor = RecommendedVendor::sole();
-        expect($vendor->name)->toBe('Dapur Nusantara');
+        // Vendor accounts list vendors now; the admin only approves them.
+        $this->actingAs($admin)->post('/vendors', $vendorData())->assertMethodNotAllowed();
 
         $this->actingAs($admin)->patch(route('vendors.update', $vendor), $vendorData(['name' => 'Renamed']))->assertSessionHas('success');
-        expect($vendor->refresh()->name)->toBe('Renamed');
+        expect($vendor->refresh())
+            ->name->toBe('Renamed')
+            ->price_estimate->toBe(40_000_000)
+            ->unit->toBe('event');
 
         $this->actingAs($admin)->delete(route('vendors.destroy', $vendor))->assertSessionHas('success');
         expect(RecommendedVendor::count())->toBe(0);
@@ -76,7 +77,6 @@ describe('managing', function () use ($vendorData) {
         $user = User::factory()->create();
         $vendor = RecommendedVendor::factory()->create();
 
-        $this->actingAs($user)->post(route('vendors.store'), $vendorData())->assertForbidden();
         $this->actingAs($user)->patch(route('vendors.update', $vendor), $vendorData())->assertForbidden();
         $this->actingAs($user)->delete(route('vendors.destroy', $vendor))->assertForbidden();
 
@@ -85,14 +85,20 @@ describe('managing', function () use ($vendorData) {
 
     test('the category must come from the list', function () use ($vendorData) {
         $this->actingAs(User::factory()->admin()->create())
-            ->post(route('vendors.store'), $vendorData(['category' => 'Magic Unicorns']))
+            ->patch(route('vendors.update', RecommendedVendor::factory()->create()), $vendorData(['category' => 'Magic Unicorns']))
             ->assertSessionHasErrors('category');
     });
 
     test('name and category are required and the website must be a web address', function () use ($vendorData) {
         $this->actingAs(User::factory()->admin()->create())
-            ->post(route('vendors.store'), $vendorData(['name' => '', 'category' => '', 'website' => 'javascript:alert(1)']))
+            ->patch(route('vendors.update', RecommendedVendor::factory()->create()), $vendorData(['name' => '', 'category' => '', 'website' => 'javascript:alert(1)']))
             ->assertSessionHasErrors(['name', 'category', 'website']);
+    });
+
+    test('a price per unit needs its unit', function () use ($vendorData) {
+        $this->actingAs(User::factory()->admin()->create())
+            ->patch(route('vendors.update', RecommendedVendor::factory()->create()), $vendorData(['unit' => '']))
+            ->assertSessionHasErrors('unit');
     });
 });
 

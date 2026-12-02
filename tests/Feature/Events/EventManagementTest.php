@@ -220,7 +220,7 @@ test('keeping the total budget leaves the needs alone', function () {
     expect($need->refresh()->allocated_budget)->toBe(30_000_000);
 });
 
-test('a page that no longer exists sends an Inertia visit to the dashboard with a message', function () {
+test('a page that no longer exists sends an Inertia visit to the events page with a message', function () {
     $event = Event::factory()->create();
     $user = $event->user;
     $id = $event->id;

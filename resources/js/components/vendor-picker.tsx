@@ -252,7 +252,7 @@ export default function VendorPicker({ eventId, vendorNeedId, needCategory, rela
                                     category={vendor.category}
                                     rating={<RatingSummary rating={vendor.rating} count={vendor.reviews_count} />}
                                     text={vendor.description}
-                                    priceLabel="Estimate"
+                                    priceLabel={vendor.unit ? `Per ${vendor.unit}` : 'Estimate'}
                                     price={vendor.price_estimate}
                                     links={
                                         (vendor.contact || vendor.website) && (
@@ -277,6 +277,9 @@ export default function VendorPicker({ eventId, vendorNeedId, needCategory, rela
                                         vendor_contact: [vendor.contact, vendor.website].filter(Boolean).join(' · '),
                                         price: vendor.price_estimate !== null ? String(vendor.price_estimate) : '',
                                         notes: vendor.description ?? '',
+                                        ...(vendor.unit && vendor.price_estimate !== null
+                                            ? { unit_price: String(vendor.price_estimate), unit: vendor.unit }
+                                            : {}),
                                     }}
                                 />
                             ))
@@ -289,7 +292,7 @@ export default function VendorPicker({ eventId, vendorNeedId, needCategory, rela
                                     category={vendor.category}
                                     rating={<RatingSummary rating={vendor.rating} count={vendor.reviews_count} />}
                                     text={`Used for ${vendor.event} (${formatDate(vendor.event_date)})`}
-                                    priceLabel="Paid before"
+                                    priceLabel="Previous price"
                                     price={vendor.price}
                                     links={vendor.contact && <p className="text-muted-foreground text-xs">{vendor.contact}</p>}
                                     defaults={{

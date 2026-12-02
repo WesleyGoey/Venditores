@@ -55,7 +55,7 @@ test('an order of a recommended vendor counts toward that vendor', function () u
 test('only the owner of a completed event can review its order', function () use ($order) {
     $user = User::factory()->create();
 
-    $this->actingAs($user)->put(route('quotes.review.store', $order($user, status: EventStatus::Analyzed)), ['rating' => 4])->assertForbidden();
+    $this->actingAs($user)->put(route('quotes.review.store', $order($user, status: EventStatus::Ongoing)), ['rating' => 4])->assertForbidden();
     $this->actingAs($user)->put(route('quotes.review.store', $order(User::factory()->create())), ['rating' => 4])->assertForbidden();
     $this->actingAs(User::factory()->admin()->create())->put(route('quotes.review.store', $order($user)), ['rating' => 4])->assertForbidden();
 

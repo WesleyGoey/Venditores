@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Enums\VendorStatus;
 use App\Http\Requests\RecommendedVendorRequest;
-use App\Models\Quote;
 use App\Models\RecommendedVendor;
 use App\Models\User;
 use App\Models\VendorReview;
@@ -17,14 +16,12 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Vendors recommended by the admin. Users read and review the approved ones, the admin approves what vendor
- * accounts list, and a vendor account sees its own vendors with their reviews.
+ * Vendors recommended by the admin. Users read the approved ones and their reviews, the admin approves the menus
+ * vendor accounts list, and a vendor account sees its own menus with their reviews.
  */
 class VendorController extends Controller
 {
     private const REVIEWS_SHOWN = 20;
-
-    private const USER_VENDORS_SHOWN = 100;
 
     public function index(Request $request): Response
     {
@@ -35,19 +32,18 @@ class VendorController extends Controller
         }
 
         $vendors = $this->withReviews(RecommendedVendor::query()->approved())
-            ->when($user->is_admin, fn(Builder $query) => $query->with('owner:id,name'))
+            ->when($user->is_admin, fn (Builder $query) => $query->with('owner:id,name,company_name'))
             ->orderByRaw('lower(category)')
             ->orderBy('name')
             ->get()
-            ->map(fn(RecommendedVendor $vendor): array => [
+            ->map(fn (RecommendedVendor $vendor): array => [
                 ...$this->reviewedRow($vendor, $user),
                 // Only the admin needs to tell its own vendors from the ones a vendor account manages.
-                'owner' => $user->is_admin ? $vendor->owner?->name : null,
+                'owner' => $user->is_admin ? $vendor->owner?->displayName() : null,
             ]);
 
         return Inertia::render('vendors/index', [
             'vendors' => $vendors,
-            'userVendors' => $user->is_admin ? $this->userVendors() : null,
             'pendingVendors' => $user->is_admin ? $this->pendingVendors() : null,
         ]);
     }
@@ -92,14 +88,7 @@ class VendorController extends Controller
 
         $vendor->forceFill(['user_id' => $owner->id])->save();
 
-        return back()->with('success', "The vendor now belongs to {$owner->name}.");
-    }
-
-    public function store(RecommendedVendorRequest $request): RedirectResponse
-    {
-        RecommendedVendor::create($request->validated());
-
-        return back()->with('success', 'Vendor added.');
+        return back()->with('success', "The vendor now belongs to {$owner->displayName()}.");
     }
 
     public function update(RecommendedVendorRequest $request, RecommendedVendor $vendor): RedirectResponse
@@ -127,7 +116,7 @@ class VendorController extends Controller
         return $query
             ->withAvg('reviews', 'rating')
             ->withCount('reviews')
-            ->with(['reviews' => fn($reviews) => $reviews
+            ->with(['reviews' => fn ($reviews) => $reviews
                 ->with('user:id,name')
                 ->latest()
                 ->limit(self::REVIEWS_SHOWN)]);
@@ -141,13 +130,13 @@ class VendorController extends Controller
     private function reviewedRow(RecommendedVendor $vendor, User $viewer): array
     {
         return [
-            ...$vendor->only(['id', 'name', 'category', 'description', 'contact', 'website', 'price_estimate']),
+            ...$vendor->only(['id', 'name', 'category', 'description', 'contact', 'website', 'price_estimate', 'unit']),
             'rating' => $vendor->reviews_avg_rating !== null ? round((float) $vendor->reviews_avg_rating, 1) : null,
             'reviews_count' => $vendor->reviews_count,
             'my_review' => $vendor->reviews
                 ->firstWhere('user_id', $viewer->id)
                 ?->only(['rating', 'comment']),
-            'reviews' => $vendor->reviews->map(fn($review): array => [
+            'reviews' => $vendor->reviews->map(fn ($review): array => [
                 'id' => $review->id,
                 'user' => $review->user->name,
                 'rating' => $review->rating,
@@ -158,52 +147,21 @@ class VendorController extends Controller
     }
 
     /**
-     * Vendors that users entered themselves (as quotes), newest first.
-     * Only the admin sees them, apart from the recommended list.
-     */
-    private function userVendors(): array
-    {
-        $quotes = Quote::query()
-            ->with('vendorNeed.event.user:id,name')
-            ->latest()
-            ->limit(self::USER_VENDORS_SHOWN)
-            ->get();
-
-        $reviews = VendorReview::summariesFor($quotes->pluck('vendor_name'));
-
-        return $quotes
-            ->map(fn(Quote $quote): array => [
-                'rating' => $reviews[VendorReview::keyFor($quote->vendor_name)]['rating'] ?? null,
-                'reviews_count' => $reviews[VendorReview::keyFor($quote->vendor_name)]['reviews_count'] ?? 0,
-                'id' => $quote->id,
-                'name' => $quote->vendor_name,
-                'contact' => $quote->vendor_contact,
-                'notes' => $quote->notes,
-                'price' => $quote->price,
-                'category' => $quote->vendorNeed->category,
-                'event' => $quote->vendorNeed->event->name,
-                'user' => $quote->vendorNeed->event->user->name,
-                'status' => $quote->status,
-            ])
-            ->all();
-    }
-
-    /**
      * Vendors waiting for the admin, oldest first, with who listed them and whether the name is already recommended.
      */
     private function pendingVendors(): array
     {
         $listed = RecommendedVendor::query()->approved()->pluck('name')
-            ->mapWithKeys(fn(string $name): array => [VendorReview::keyFor($name) => true]);
+            ->mapWithKeys(fn (string $name): array => [VendorReview::keyFor($name) => true]);
 
         return RecommendedVendor::query()
-            ->with('owner:id,name,email')
+            ->with('owner:id,name,company_name,email')
             ->where('status', VendorStatus::Pending->value)
             ->oldest()
             ->get()
-            ->map(fn(RecommendedVendor $vendor): array => [
-                ...$vendor->only(['id', 'name', 'category', 'description', 'contact', 'website', 'price_estimate']),
-                'owner' => $vendor->owner?->name,
+            ->map(fn (RecommendedVendor $vendor): array => [
+                ...$vendor->only(['id', 'name', 'category', 'description', 'contact', 'website', 'price_estimate', 'unit']),
+                'owner' => $vendor->owner?->displayName(),
                 'owner_email' => $vendor->owner?->email,
                 'listed_at' => $vendor->created_at->toDateString(),
                 'already_listed' => $listed->has(VendorReview::keyFor($vendor->name)),
@@ -220,7 +178,7 @@ class VendorController extends Controller
         $vendors = $this->withReviews($user->ownedVendors()->getQuery())->latest()->get();
 
         return Inertia::render('vendors/mine', [
-            'vendors' => $vendors->map(fn(RecommendedVendor $vendor): array => [
+            'vendors' => $vendors->map(fn (RecommendedVendor $vendor): array => [
                 ...$this->reviewedRow($vendor, $user),
                 ...$vendor->only(['status', 'admin_note']),
                 'my_review' => null,

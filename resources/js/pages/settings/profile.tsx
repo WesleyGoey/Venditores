@@ -21,6 +21,8 @@ export default function Profile({ mustVerifyEmail, status }: { mustVerifyEmail: 
     const { data, setData, patch, errors, processing, recentlySuccessful } = useForm({
         name: auth.user.name,
         email: auth.user.email,
+        // Only vendor accounts have a company; the server refuses it from anyone else.
+        ...(auth.user.is_vendor ? { company_name: auth.user.company_name ?? '' } : {}),
     });
 
 
@@ -50,6 +52,24 @@ export default function Profile({ mustVerifyEmail, status }: { mustVerifyEmail: 
 
 
                     <form onSubmit={submit} className="space-y-6">
+                        {auth.user.is_vendor && (
+                            <div className="grid gap-2">
+                                <Label htmlFor="company_name" required>
+                                    Company name
+                                </Label>
+                                <Input
+                                    id="company_name"
+                                    className="mt-1 block w-full"
+                                    value={data.company_name ?? ''}
+                                    onChange={(e) => setData('company_name', e.target.value)}
+                                    required
+                                    autoComplete="organization"
+                                    placeholder="Company or brand name"
+                                />
+                                <InputError className="mt-2" message={errors.company_name} />
+                            </div>
+                        )}
+
                         <div className="grid gap-2">
                             <Label htmlFor="name" required>
                                 Name

@@ -553,7 +553,7 @@ export default function Welcome() {
 
     return (
         <>
-            <Head title="Venditores" />
+            <Head title="Home" />
 
             <div className="grain relative min-h-screen overflow-x-clip selection:bg-primary selection:text-white" style={{ scrollBehavior: 'smooth' }}>
                 <Orbs />
@@ -569,7 +569,7 @@ export default function Welcome() {
                                 <a
                                     key={link.href}
                                     href={link.href}
-                                    className={`hover:text-foreground rounded-full px-4 py-1.5 transition-colors hover:bg-white/70 ${focusRing}`}
+                                    className={`hover:text-foreground hover:bg-foreground/[0.07] rounded-full px-4 py-1.5 transition-colors ${focusRing}`}
                                 >
                                     {link.label}
                                 </a>
@@ -582,7 +582,7 @@ export default function Welcome() {
                                 </Link>
                             ) : (
                                 <>
-                                    <Link href={route('login')} className={`rounded-full px-4 py-1.5 hover:bg-white/70 ${focusRing}`}>
+                                    <Link href={route('login')} className={`hover:bg-foreground/[0.07] rounded-full px-4 py-1.5 transition-colors ${focusRing}`}>
                                         Log in
                                     </Link>
                                     <Link href={route('register')} className={`${primaryButton} px-4 py-1.5`}>

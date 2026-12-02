@@ -34,8 +34,8 @@ export default function VendorOwnerDialog({ vendorId, vendorName, owner }: { ven
             }}
         >
             <DialogTrigger asChild>
-                <Button variant="ghost" size="sm" className="text-muted-foreground" title="Change who manages this vendor">
-                    {owner ? `Managed by ${owner}` : 'Added by admin'}
+                <Button variant="ghost" size="sm" className="text-muted-foreground min-w-0 shrink" title="Change who manages this vendor">
+                    <span className="truncate">{owner ? `Managed by ${owner}` : 'Added by admin'}</span>
                 </Button>
             </DialogTrigger>
             <DialogContent>

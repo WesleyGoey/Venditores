@@ -203,6 +203,11 @@
     scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
+/* The page keeps room for its scrollbar, so a short page and a long one line up instead of shifting sideways. */
+html {
+    scrollbar-gutter: stable;
+}
+
 @supports selector(::-webkit-scrollbar) {
     * {
         scrollbar-width: auto;

@@ -39,6 +39,8 @@ export function AppTopbar() {
     const hasNav = !auth.user.is_admin && !auth.user.is_vendor;
     const nav = hasNav ? committeeNav : [];
     const home = hasNav ? '/events' : '/vendors';
+    // A vendor account goes by its company.
+    const shownName = auth.user.company_name || auth.user.name;
 
     return (
         <header className="glass sticky top-3 z-30 mx-auto mt-3 grid w-[calc(100%-1.5rem)] max-w-6xl grid-cols-[1fr_auto] items-center gap-2 rounded-full px-3 py-2 sm:w-[calc(100%-3rem)] sm:px-4 md:grid-cols-[1fr_auto_1fr]">
@@ -97,7 +99,9 @@ export function AppTopbar() {
                                 aria-current={current ? 'page' : undefined}
                                 className={cn(
                                     'relative rounded-lg px-3 py-2 transition-colors',
-                                    current ? 'text-foreground font-semibold' : 'text-muted-foreground hover:text-foreground hover:bg-white/60',
+                                    current
+                                        ? 'text-foreground font-semibold'
+                                        : 'text-muted-foreground hover:text-foreground hover:bg-foreground/[0.07]',
                                 )}
                             >
                                 {item.title}
@@ -111,11 +115,11 @@ export function AppTopbar() {
             <div className="flex justify-end md:col-start-3">
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" className="h-11 gap-2 px-2" aria-label={`Account menu for ${auth.user.name}`}>
+                        <Button variant="ghost" className="h-11 gap-2 px-2" aria-label={`Account menu for ${shownName}`}>
                             <span className="bg-foreground text-background flex size-7 items-center justify-center rounded-full text-xs font-semibold">
-                                {getInitials(auth.user.name)}
+                                {getInitials(shownName)}
                             </span>
-                            <span className="hidden max-w-40 truncate text-sm sm:inline">{shortName(auth.user.name)}</span>
+                            <span className="hidden max-w-40 truncate text-sm sm:inline">{auth.user.company_name || shortName(auth.user.name)}</span>
                             <ChevronDown className="text-muted-foreground size-4" />
                         </Button>
                     </DropdownMenuTrigger>

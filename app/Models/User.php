@@ -24,6 +24,7 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     protected $fillable = [
         'name',
+        'company_name',
         'email',
         'password',
     ];
@@ -67,6 +68,14 @@ class User extends Authenticatable implements MustVerifyEmail
     public function ownedVendors(): HasMany
     {
         return $this->hasMany(RecommendedVendor::class);
+    }
+
+    /**
+     * How the account is shown to others: a vendor account by its company, everyone else by name.
+     */
+    public function displayName(): string
+    {
+        return $this->company_name ?: $this->name;
     }
 
     /**
