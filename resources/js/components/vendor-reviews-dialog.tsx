@@ -7,7 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { formatDate } from '@/lib/format';
 import { type SharedData, type VendorReview } from '@/types';
 import { Link, router, useForm, usePage } from '@inertiajs/react';
-import { FormEventHandler } from 'react';
+import { FormEventHandler, type ReactNode } from 'react';
 
 export interface ReviewedVendor {
     /** Recommended vendors have an id. Vendors users entered themselves only have a name. */
@@ -24,7 +24,7 @@ export interface ReviewedVendor {
  * Everyone reads a vendor's reviews here. Writing one only happens from History, where `quoteId` names the order
  * being reviewed and `vendor.my_review` is the user's review of that order.
  */
-export default function VendorReviewsDialog({ vendor, quoteId }: { vendor: ReviewedVendor; quoteId?: number }) {
+export default function VendorReviewsDialog({ vendor, quoteId, trigger }: { vendor: ReviewedVendor; quoteId?: number; trigger?: ReactNode }) {
     // Admins and vendor accounts read reviews but never write them.
     const { is_admin, is_vendor } = usePage<SharedData>().props.auth.user;
     const isReviewer = !is_admin && !is_vendor;
@@ -48,9 +48,11 @@ export default function VendorReviewsDialog({ vendor, quoteId }: { vendor: Revie
     return (
         <Dialog>
             <DialogTrigger asChild>
-                <Button variant="ghost" size="sm">
-                    Reviews ({vendor.reviews_count})
-                </Button>
+                {trigger ?? (
+                    <Button variant="ghost" size="sm">
+                        Reviews ({vendor.reviews_count})
+                    </Button>
+                )}
             </DialogTrigger>
             <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
                 <DialogHeader>

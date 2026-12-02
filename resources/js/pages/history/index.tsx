@@ -1,13 +1,16 @@
 import Heading from '@/components/heading';
 import SortSelect from '@/components/sort-select';
-import { ProcurementStatusBadge } from '@/components/status-badges';
+import { Stars } from '@/components/star-rating';
+import { EventStatusBadge, ProcurementStatusBadge } from '@/components/status-badges';
+import { Button } from '@/components/ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import VendorReviewsDialog, { type ReviewedVendor } from '@/components/vendor-reviews-dialog';
 import AppLayout from '@/layouts/app-layout';
 import { formatDate, formatRupiah } from '@/lib/format';
-import { type ProcurementStatus } from '@/types';
+import { type EventStatus, type ProcurementStatus } from '@/types';
 import { Head, Link } from '@inertiajs/react';
-import { Search } from 'lucide-react';
+import { ChevronDown, Pencil, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 interface UsedVendor {
@@ -28,6 +31,7 @@ interface HistoryEvent {
     name: string;
     event_date: string;
     location: string | null;
+    status: EventStatus;
     vendors: UsedVendor[];
 }
 
@@ -51,6 +55,7 @@ const noReviews: ReviewSummary = { rating: null, reviews_count: 0, reviews: [], 
 export default function HistoryIndex({ events, reviews }: { events: HistoryEvent[]; reviews: Record<string, ReviewSummary> }) {
     const [query, setQuery] = useState('');
     const [eventSort, setEventSort] = useState<EventSort>('date_desc');
+    const [openIds, setOpenIds] = useState<Set<number>>(new Set());
     const needle = query.trim().toLowerCase();
 
     const shownEvents = useMemo(() => {
@@ -112,60 +117,112 @@ export default function HistoryIndex({ events, reviews }: { events: HistoryEvent
                     </p>
                 ) : (
                     <div className="space-y-4">
-                        {shownEvents.map((event) => (
-                            <section key={event.id} className="sheet overflow-hidden rounded-2xl">
-                                <div className="border-foreground/10 flex flex-wrap items-start justify-between gap-2 border-b px-5 py-4">
-                                    <div className="space-y-1">
-                                        <Link href={route('events.show', event.id)} className="font-semibold underline-offset-4 hover:underline">
-                                            {event.name}
-                                        </Link>
-                                        <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 text-sm">
-                                            <span>{formatDate(event.event_date)}</span>
-                                            {event.location && <span>{event.location}</span>}
+                        {shownEvents.map((event) => {
+                            // While searching, every matching event stays open so the matching vendor is visible.
+                            const open = needle !== '' || openIds.has(event.id);
+                            const toReview = event.vendors.filter((vendor) => vendor.review === null).length;
+                            const toggle = (next: boolean) =>
+                                setOpenIds((current) => {
+                                    const ids = new Set(current);
+                                    if (next) {
+                                        ids.add(event.id);
+                                    } else {
+                                        ids.delete(event.id);
+                                    }
+
+                                    return ids;
+                                });
+
+                            return (
+                                <Collapsible key={event.id} open={open} onOpenChange={toggle} asChild>
+                                    <section className="sheet overflow-hidden rounded-2xl">
+                                        <div className="flex flex-wrap items-start justify-between gap-2 px-5 py-4">
+                                            <div className="space-y-1">
+                                                <Link
+                                                    href={route('events.show', event.id)}
+                                                    className="font-semibold underline-offset-4 hover:underline"
+                                                >
+                                                    {event.name}
+                                                </Link>
+                                                <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 text-sm">
+                                                    <span>{formatDate(event.event_date)}</span>
+                                                    {event.location && <span>{event.location}</span>}
+                                                </div>
+                                            </div>
+                                            <div className="flex flex-col items-end gap-1.5">
+                                                <EventStatusBadge status={event.status} />
+                                                <CollapsibleTrigger asChild>
+                                                    <Button variant="ghost" size="sm" className="text-muted-foreground gap-1.5">
+                                                        {event.vendors.length} vendor{event.vendors.length === 1 ? '' : 's'}
+                                                        {toReview > 0 && <span className="text-primary">· {toReview} to review</span>}
+                                                        <ChevronDown className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+                                                    </Button>
+                                                </CollapsibleTrigger>
+                                            </div>
                                         </div>
-                                    </div>
-                                </div>
-                                {event.vendors.length === 0 ? (
-                                    <p className="text-muted-foreground px-5 py-4 text-sm">
-                                        No vendor chosen yet.{' '}
-                                        <Link
-                                            href={route('events.show', event.id)}
-                                            className="text-foreground font-medium underline underline-offset-4"
-                                        >
-                                            Open the event
-                                        </Link>{' '}
-                                        to compare offers and choose one.
-                                    </p>
-                                ) : (
-                                    <ul className="divide-foreground/10 divide-y">
-                                        {event.vendors.map((vendor) => (
-                                            <li key={vendor.need_id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
-                                                <div className="min-w-0">
-                                                    <p className="font-medium">{vendor.name}</p>
-                                                    <p className="text-muted-foreground text-xs">
-                                                        {vendor.category}
-                                                        {vendor.contact ? ` · ${vendor.contact}` : ''}
-                                                    </p>
-                                                </div>
-                                                <div className="flex items-center gap-3">
-                                                    <span className="text-sm tabular-nums">{formatRupiah(vendor.price)}</span>
-                                                    <ProcurementStatusBadge status={vendor.procurement_status} />
-                                                    <VendorReviewsDialog
-                                                        key={`${vendor.quote_id}-${vendor.review?.rating ?? 0}`}
-                                                        vendor={{
-                                                            name: vendor.name,
-                                                            ...(reviews[vendor.name.trim().toLowerCase()] ?? noReviews),
-                                                            my_review: vendor.review,
-                                                        }}
-                                                        quoteId={vendor.quote_id}
-                                                    />
-                                                </div>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                )}
-                            </section>
-                        ))}
+
+                                        <CollapsibleContent className="border-foreground/10 border-t">
+                                            {event.vendors.length === 0 ? (
+                                                <p className="text-muted-foreground px-5 py-4 text-sm">No vendor was chosen for this event.</p>
+                                            ) : (
+                                                <ul className="divide-foreground/10 divide-y">
+                                                    {event.vendors.map((vendor) => (
+                                                        <li key={vendor.need_id} className="space-y-2 px-5 py-3">
+                                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                                <div className="min-w-0">
+                                                                    <p className="font-medium">{vendor.name}</p>
+                                                                    <p className="text-muted-foreground text-xs">
+                                                                        {vendor.category}
+                                                                        {vendor.contact ? ` · ${vendor.contact}` : ''}
+                                                                    </p>
+                                                                </div>
+                                                                <div className="flex items-center gap-3">
+                                                                    <span className="text-sm tabular-nums">{formatRupiah(vendor.price)}</span>
+                                                                    <ProcurementStatusBadge status={vendor.procurement_status} />
+                                                                </div>
+                                                            </div>
+
+                                                            <div className="flex items-start justify-between gap-3 rounded-lg bg-white/40 px-3 py-2 dark:bg-white/5">
+                                                                {vendor.review ? (
+                                                                    <div className="min-w-0 space-y-1">
+                                                                        <Stars value={vendor.review.rating} size="size-3.5" />
+                                                                        {vendor.review.comment && (
+                                                                            <p className="text-sm whitespace-pre-line">{vendor.review.comment}</p>
+                                                                        )}
+                                                                    </div>
+                                                                ) : (
+                                                                    <p className="text-primary text-sm font-medium">Needs your review</p>
+                                                                )}
+                                                                <VendorReviewsDialog
+                                                                    key={`${vendor.quote_id}-${vendor.review?.rating ?? 0}`}
+                                                                    vendor={{
+                                                                        name: vendor.name,
+                                                                        ...(reviews[vendor.name.trim().toLowerCase()] ?? noReviews),
+                                                                        my_review: vendor.review,
+                                                                    }}
+                                                                    quoteId={vendor.quote_id}
+                                                                    trigger={
+                                                                        <Button
+                                                                            variant="outline"
+                                                                            size="sm"
+                                                                            className="shrink-0"
+                                                                            aria-label={`${vendor.review ? 'Edit your review of' : 'Review'} ${vendor.name}`}
+                                                                        >
+                                                                            <Pencil />
+                                                                            {vendor.review ? 'Edit' : 'Review'}
+                                                                        </Button>
+                                                                    }
+                                                                />
+                                                            </div>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            )}
+                                        </CollapsibleContent>
+                                    </section>
+                                </Collapsible>
+                            );
+                        })}
                     </div>
                 )}
             </div>
