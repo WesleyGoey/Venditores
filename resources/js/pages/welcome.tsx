@@ -299,7 +299,7 @@ function Hero({ cta, signedIn }: { cta: string; signedIn: boolean }) {
                     style={{ '--d': 0 } as React.CSSProperties}
                 >
                     <span className="bg-primary size-1.5 rounded-full" />
-                    Made for campus event committees
+                    Made for committees and event organizers
                 </p>
                 <h1
                     className="rise mt-6 text-[2.75rem] leading-[0.98] font-bold tracking-[-0.03em] text-balance sm:text-6xl lg:text-[5.25rem]"
