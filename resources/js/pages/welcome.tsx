@@ -71,6 +71,40 @@ const navLinks = [
     { href: '#how-it-works', label: 'How it works' },
 ];
 
+/**
+ * The nav link of the section in the middle band of the screen, like the app navbar's current page.
+ * Null on the hero, above every section.
+ */
+function useActiveSection(hrefs: string[]): string | null {
+    const [active, setActive] = useState<string | null>(null);
+
+    useEffect(() => {
+        const sections = hrefs.map((href) => document.querySelector<HTMLElement>(href)).filter((section) => section !== null);
+        const observer = new IntersectionObserver(
+            (entries) => {
+                entries.forEach((entry) => {
+                    const href = `#${entry.target.id}`;
+
+                    if (entry.isIntersecting) {
+                        setActive(href);
+                    } else {
+                        setActive((current) => (current === href ? null : current));
+                    }
+                });
+            },
+            { rootMargin: '-45% 0px -50% 0px' },
+        );
+
+        sections.forEach((section) => observer.observe(section));
+
+        return () => observer.disconnect();
+    }, [hrefs]);
+
+    return active;
+}
+
+const navHrefs = navLinks.map((link) => link.href);
+
 const serif = { fontFamily: "'Instrument Serif', 'Bricolage Grotesque', serif" };
 
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
@@ -566,6 +600,7 @@ export default function Welcome() {
     const { auth } = usePage<SharedData>().props;
     const signedIn = Boolean(auth.user);
     const cta = signedIn ? route('events.index') : route('register');
+    const activeSection = useActiveSection(navHrefs);
 
     return (
         <>
@@ -584,20 +619,26 @@ export default function Welcome() {
                             Venditores
                         </Link>
                         <nav className="text-foreground/75 hidden items-center gap-1 text-sm font-medium md:flex">
-                            {navLinks.map((link) => (
-                                <a
-                                    key={link.href}
-                                    href={link.href}
-                                    className={`group hover:text-foreground hover:bg-foreground/[0.07] relative rounded-full px-4 py-1.5 transition-colors ${focusRing}`}
-                                >
-                                    {link.label}
-                                    {/* Same underline as the app navbar, shown on hover since these links have no current page. */}
-                                    <span
-                                        aria-hidden
-                                        className="bg-foreground absolute inset-x-4 -bottom-0.5 h-0.5 rounded-full opacity-0 transition-opacity group-hover:opacity-100"
-                                    />
-                                </a>
-                            ))}
+                            {navLinks.map((link) => {
+                                const current = activeSection === link.href;
+
+                                return (
+                                    <a
+                                        key={link.href}
+                                        href={link.href}
+                                        aria-current={current ? 'location' : undefined}
+                                        className={cn(
+                                            'relative rounded-full px-4 py-1.5 transition-colors',
+                                            current ? 'text-foreground font-semibold' : 'hover:text-foreground hover:bg-foreground/[0.07]',
+                                            focusRing,
+                                        )}
+                                    >
+                                        {link.label}
+                                        {/* Same underline as the app navbar's current page: here, the section on screen. */}
+                                        {current && <span aria-hidden className="bg-foreground absolute inset-x-4 -bottom-0.5 h-0.5 rounded-full" />}
+                                    </a>
+                                );
+                            })}
                         </nav>
                         <div className="flex items-center justify-end gap-1 text-sm font-medium">
                             {signedIn ? (

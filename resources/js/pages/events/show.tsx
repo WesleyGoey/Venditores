@@ -20,6 +20,9 @@ interface ShowEventProps {
 /** Need, budget share, status and offers share one grid so the column header lines up with every row. */
 const needGrid = 'lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_12rem_8rem]';
 
+/** Closing the event is the one green action, so it never reads like its undo (an outline button). */
+const completeButton = 'bg-emerald-600 text-white hover:bg-emerald-700 focus-visible:ring-emerald-600';
+
 export default function ShowEvent({ event, risk }: ShowEventProps) {
     const [analyzing, setAnalyzing] = useState(false);
 
@@ -85,7 +88,7 @@ export default function ShowEvent({ event, risk }: ShowEventProps) {
                         Mark as not completed
                     </Button>
                 ) : (
-                    <Button variant="outline" onClick={complete}>
+                    <Button className={completeButton} onClick={complete}>
                         <CheckCircle2 />
                         Mark as completed
                     </Button>
@@ -153,7 +156,8 @@ export default function ShowEvent({ event, risk }: ShowEventProps) {
                                 <div className="space-y-3 text-sm">
                                     <p>The date is behind you. Close the event, or change the date if it moved.</p>
                                     <div className="flex flex-wrap gap-2">
-                                        <Button size="sm" onClick={complete}>
+                                        <Button size="sm" className={completeButton} onClick={complete}>
+                                            <CheckCircle2 />
                                             Mark as completed
                                         </Button>
                                         <Button size="sm" variant="outline" asChild>
@@ -219,48 +223,54 @@ export default function ShowEvent({ event, risk }: ShowEventProps) {
                                 const needUrl = route('events.vendor-needs.show', [event.id, need.id]);
 
                                 return (
-                                    <li key={need.id} className={`grid gap-x-6 gap-y-3 px-5 py-4 sm:px-6 lg:items-center ${needGrid}`}>
-                                        <div className="min-w-0">
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <Link href={needUrl} className="font-semibold underline-offset-4 hover:underline">
-                                                    {need.category}
-                                                </Link>
-                                                {need.is_vital && <VitalBadge />}
-                                            </div>
-                                            {need.specification && (
-                                                <p className="text-muted-foreground mt-0.5 line-clamp-1 text-xs">{need.specification}</p>
-                                            )}
-                                        </div>
-                                        <div className="space-y-1.5">
-                                            <div className="flex items-baseline justify-between gap-2">
-                                                <span className="font-semibold tabular-nums">{formatRupiah(need.allocated_budget)}</span>
-                                                <span className="text-muted-foreground text-xs tabular-nums">
-                                                    {formatPercentage(need.allocated_budget, event.total_budget)}
-                                                </span>
-                                            </div>
-                                            <div className="bg-foreground/10 h-1.5 overflow-hidden rounded-full" aria-hidden>
-                                                <div className="bg-primary h-full rounded-full" style={{ width: `${share}%` }} />
-                                            </div>
-                                        </div>
-                                        <ProcurementStatusBadge status={need.procurement_status} />
+                                    <li key={need.id}>
+                                        {/* The whole row opens the need, like the rows on the Events page. */}
                                         <Link
                                             href={needUrl}
-                                            className="text-muted-foreground hover:text-foreground flex min-h-11 items-center justify-between gap-2 text-xs lg:justify-end"
                                             aria-label={`Open ${need.category}: ${need.quotes_count ?? 0} offers`}
+                                            className={`group grid gap-x-6 gap-y-3 px-5 py-4 transition-colors hover:bg-white/50 sm:px-6 lg:items-center ${needGrid}`}
                                         >
-                                            <span>
-                                                <span className="text-foreground font-semibold tabular-nums">{need.quotes_count ?? 0}</span> offers
-                                                {need.quotes_max_match_score != null && (
-                                                    <>
-                                                        {' '}
-                                                        · best{' '}
-                                                        <span className="text-foreground font-semibold tabular-nums">
-                                                            {need.quotes_max_match_score}
-                                                        </span>
-                                                    </>
+                                            <span className="min-w-0">
+                                                <span className="flex flex-wrap items-center gap-2">
+                                                    <span className="font-semibold underline-offset-4 group-hover:underline">{need.category}</span>
+                                                    {need.is_vital && <VitalBadge />}
+                                                </span>
+                                                {need.specification && (
+                                                    <span className="text-muted-foreground mt-0.5 line-clamp-1 block text-xs">
+                                                        {need.specification}
+                                                    </span>
                                                 )}
                                             </span>
-                                            <ChevronRight className="size-4" aria-hidden />
+                                            <span className="block space-y-1.5">
+                                                <span className="flex items-baseline justify-between gap-2">
+                                                    <span className="font-semibold tabular-nums">{formatRupiah(need.allocated_budget)}</span>
+                                                    <span className="text-muted-foreground text-xs tabular-nums">
+                                                        {formatPercentage(need.allocated_budget, event.total_budget)}
+                                                    </span>
+                                                </span>
+                                                <span className="bg-foreground/10 block h-1.5 overflow-hidden rounded-full" aria-hidden>
+                                                    <span className="bg-primary block h-full rounded-full" style={{ width: `${share}%` }} />
+                                                </span>
+                                            </span>
+                                            <span>
+                                                <ProcurementStatusBadge status={need.procurement_status} />
+                                            </span>
+                                            <span className="text-muted-foreground group-hover:text-foreground flex min-h-11 items-center justify-between gap-2 text-xs lg:justify-end">
+                                                <span>
+                                                    <span className="text-foreground font-semibold tabular-nums">{need.quotes_count ?? 0}</span>{' '}
+                                                    offers
+                                                    {need.quotes_max_match_score != null && (
+                                                        <>
+                                                            {' '}
+                                                            · best{' '}
+                                                            <span className="text-foreground font-semibold tabular-nums">
+                                                                {need.quotes_max_match_score}
+                                                            </span>
+                                                        </>
+                                                    )}
+                                                </span>
+                                                <ChevronRight className="size-4" aria-hidden />
+                                            </span>
                                         </Link>
                                     </li>
                                 );
