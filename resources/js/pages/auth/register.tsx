@@ -47,7 +47,7 @@ export default function Register() {
                             {(
                                 [
                                     ['user', 'Planning an event', 'Find vendors and compare offers'],
-                                    ['vendor', 'A vendor', 'List my menu and read its reviews'],
+                                    ['vendor', 'A vendor', 'List what I offer and read its reviews'],
                                 ] as const
                             ).map(([value, title, hint]) => (
                                 <label

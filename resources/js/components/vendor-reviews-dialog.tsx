@@ -54,7 +54,7 @@ export default function VendorReviewsDialog({ vendor, quoteId, trigger }: { vend
                     </Button>
                 )}
             </DialogTrigger>
-            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+            <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>{vendor.name}</DialogTitle>
                     <DialogDescription asChild>

@@ -321,7 +321,7 @@ describe('telling vendors apart', function () {
                 ->where('pendingVendors.1.already_listed', false));
     });
 
-    test('only the admin sees which vendor account manages a recommended vendor', function () {
+    test('everyone sees which vendor account manages a recommended vendor', function () {
         $owner = User::factory()->vendor()->create(['name' => 'Budi Owner']);
         RecommendedVendor::factory()->create(['user_id' => $owner->id]);
         RecommendedVendor::factory()->create();
@@ -334,7 +334,7 @@ describe('telling vendors apart', function () {
         $this->actingAs(User::factory()->create())
             ->get(route('vendors.index'))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('vendors', fn ($vendors) => collect($vendors)->pluck('owner')->filter()->isEmpty()));
+                ->where('vendors', fn ($vendors) => collect($vendors)->pluck('owner')->filter()->values()->all() === ['Budi Owner']));
     });
 
     test('a vendor account never reads the reviews of another vendor that has the same name', function () {

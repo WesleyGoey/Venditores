@@ -84,7 +84,7 @@ export default function VendorSearchDialog({ eventId, vendorNeedId, category, lo
                     Find vendors online
                 </Button>
             </DialogTrigger>
-            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+            <DialogContent className="sm:max-w-2xl">
                 <DialogHeader>
                     <DialogTitle>Find vendors online</DialogTitle>
                     <DialogDescription>

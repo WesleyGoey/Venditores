@@ -14,7 +14,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('vendors/{vendor}/status', [VendorController::class, 'review'])->name('vendors.status.update');
     });
 
-    // Vendor accounts list their own menus; the admin approves each one.
+    // Vendor accounts list their own offerings; the admin approves each one.
     Route::middleware('can:own-vendors')->group(function () {
         Route::post('my-vendors', [OwnVendorController::class, 'store'])->name('my-vendors.store');
         Route::patch('my-vendors/{vendor}', [OwnVendorController::class, 'update'])->name('my-vendors.update');
