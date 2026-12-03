@@ -9,7 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
- * The menus a vendor account lists. One account is one vendor, and each menu is listed on its own. Every save goes back to the admin, so users never see an unchecked change.
+ * The offerings a vendor account lists. One account is one vendor, and each offering is listed on its own. Every save goes back to the admin, so users never see an unchecked change.
  */
 class OwnVendorController extends Controller
 {
@@ -36,11 +36,11 @@ class OwnVendorController extends Controller
 
         $vendor->delete();
 
-        return back()->with('success', 'Menu deleted.');
+        return back()->with('success', 'Offering deleted.');
     }
 
     /**
-     * Someone else's menu does not exist as far as this account is concerned.
+     * Someone else's offering does not exist as far as this account is concerned.
      */
     private function ownedBy(Request $request, RecommendedVendor $vendor): void
     {

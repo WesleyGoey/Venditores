@@ -168,6 +168,22 @@ describe('picking a vendor on a vendor need', function () {
                 ->where('usedVendors.0.price', 5_000_000));
     });
 
+    test('each vendor shows which vendor account is behind it, in the recommended and the history list', function () {
+        $user = User::factory()->create();
+        $company = User::factory()->vendor()->create(['company_name' => 'Wesley Catering']);
+        $listed = RecommendedVendor::factory()->create(['user_id' => $company->id, 'name' => 'Nasi Uduk']);
+        RecommendedVendor::factory()->create(['name' => 'Added By Admin']);
+        $oldNeed = VendorNeed::factory()->for(Event::factory()->for($user)->create())->create();
+        Quote::factory()->for($oldNeed)->create(['vendor_name' => 'Nasi Uduk', 'recommended_vendor_id' => $listed->id, 'status' => QuoteStatus::Accepted]);
+        $thisNeed = VendorNeed::factory()->for(Event::factory()->for($user)->create())->create();
+
+        $this->actingAs($user)
+            ->get(route('events.vendor-needs.show', [$thisNeed->event, $thisNeed]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('recommendedVendors', fn ($vendors) => collect($vendors)->pluck('owner', 'name')->all() == ['Added By Admin' => null, 'Nasi Uduk' => 'Wesley Catering'])
+                ->where('usedVendors.0.owner', 'Wesley Catering'));
+    });
+
     test('vendors filed under an Indonesian category name still count as the same category', function () {
         $user = User::factory()->create();
         $oldNeed = VendorNeed::factory()->for(Event::factory()->for($user)->create())->create(['category' => 'Katering & Konsumsi']);

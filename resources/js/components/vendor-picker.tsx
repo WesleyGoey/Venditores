@@ -61,6 +61,7 @@ interface VendorCardProps {
     eventId: number;
     vendorNeedId: number;
     name: string;
+    owner?: string | null;
     category: string;
     rating?: ReactNode;
     text?: string | null;
@@ -71,12 +72,13 @@ interface VendorCardProps {
 }
 
 /** One vendor as a card: who, what they offer, price, and one clear action. */
-function VendorCard({ eventId, vendorNeedId, name, category, rating, text, priceLabel, price, links, defaults }: VendorCardProps) {
+function VendorCard({ eventId, vendorNeedId, name, owner, category, rating, text, priceLabel, price, links, defaults }: VendorCardProps) {
     return (
         <li className="flex flex-col gap-3 rounded-xl border border-black/10 bg-white/60 p-4 shadow-sm transition-shadow hover:shadow-md dark:border-white/15 dark:bg-white/5">
             <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                     <p className="truncate font-semibold">{name}</p>
+                    {owner && <p className="text-muted-foreground truncate text-xs">by {owner}</p>}
                     <span className="text-muted-foreground mt-0.5 block text-xs">{category}</span>
                 </div>
                 {rating}
@@ -119,11 +121,11 @@ export default function VendorPicker({ eventId, vendorNeedId, needCategory, rela
     const keep = (vendor: { matches_need?: boolean }) => isSame(vendor) === (filter === 'same');
 
     const shownRecommended = sortVendors(
-        recommended.filter((vendor) => keep(vendor) && matchesSearch(query, vendor.name, vendor.description, vendor.category)),
+        recommended.filter((vendor) => keep(vendor) && matchesSearch(query, vendor.name, vendor.owner, vendor.description, vendor.category)),
         recommendedSort,
     );
     const shownUsed = sortUsed(
-        used.filter((vendor) => keep(vendor) && matchesSearch(query, vendor.name, vendor.category, vendor.event)),
+        used.filter((vendor) => keep(vendor) && matchesSearch(query, vendor.name, vendor.owner, vendor.category, vendor.event)),
         usedOrder,
     );
     const total = tab === 'recommended' ? shownRecommended.length : shownUsed.length;
@@ -206,7 +208,7 @@ export default function VendorPicker({ eventId, vendorNeedId, needCategory, rela
                         <Input
                             value={query}
                             onChange={(e) => change(() => setQuery(e.target.value))}
-                            placeholder="Search name or description"
+                            placeholder="Search name, vendor or description"
                             className="pl-9"
                             aria-label="Search vendors"
                         />
@@ -236,7 +238,7 @@ export default function VendorPicker({ eventId, vendorNeedId, needCategory, rela
                         </p>
                     </div>
                 ) : (
-                    <ul className="grid gap-3 md:grid-cols-2">
+                    <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         {tab === 'recommended'
                             ? slice(shownRecommended).map((vendor) => (
                                 <VendorCard
@@ -244,6 +246,7 @@ export default function VendorPicker({ eventId, vendorNeedId, needCategory, rela
                                     eventId={eventId}
                                     vendorNeedId={vendorNeedId}
                                     name={vendor.name}
+                                    owner={vendor.owner}
                                     category={vendor.category}
                                     rating={<RatingSummary rating={vendor.rating} count={vendor.reviews_count} />}
                                     text={vendor.description}
@@ -285,6 +288,7 @@ export default function VendorPicker({ eventId, vendorNeedId, needCategory, rela
                                     eventId={eventId}
                                     vendorNeedId={vendorNeedId}
                                     name={vendor.name}
+                                    owner={vendor.owner}
                                     category={vendor.category}
                                     rating={<RatingSummary rating={vendor.rating} count={vendor.reviews_count} />}
                                     text={`Used for ${vendor.event} (${formatDate(vendor.event_date)})`}

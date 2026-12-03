@@ -18,7 +18,7 @@ import { ExternalLink, Pencil, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 type DirectoryVendor = RecommendedVendor & {
-    /** Only sent to the admin: the vendor account that manages it, or null when the admin added it. */
+    /** The vendor account behind it, or null when the admin added it. */
     owner: string | null;
     reviews: VendorReview[];
     my_review: { rating: number; comment: string | null } | null;
@@ -64,7 +64,7 @@ export default function VendorsIndex({ vendors, pendingVendors }: VendorsIndexPr
     const shownVendors = useMemo(
         () =>
             sortVendors(
-                vendors.filter((v) => (category === 'All' || v.category === category) && matchesSearch(query, v.name, v.category, v.description)),
+                vendors.filter((v) => (category === 'All' || v.category === category) && matchesSearch(query, v.name, v.owner, v.category, v.description)),
                 sort,
             ),
         [vendors, query, category, sort],
@@ -91,7 +91,7 @@ export default function VendorsIndex({ vendors, pendingVendors }: VendorsIndexPr
                 title={isAdmin ? 'Recommended vendors' : 'Vendors'}
                 description={
                     isAdmin
-                        ? 'Vendor accounts list their menus, and you approve each one. Users see the approved ones on every vendor need with the same category.'
+                        ? 'Vendor accounts list their offerings, and you approve each one. Users see the approved ones on every vendor need with the same category.'
                         : 'Recommended by the admin, with ratings from other committees. To rate a vendor you chose, open History.'
                 }
             />
@@ -126,7 +126,7 @@ export default function VendorsIndex({ vendors, pendingVendors }: VendorsIndexPr
                     )}
                     <div className="relative w-full max-w-xs">
                         <Search className="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-                        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name or category" className="pl-8" />
+                        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, vendor or category" className="pl-8" />
                     </div>
                     {tab === 'recommended' && <SortSelect value={sort} onChange={setSort} options={vendorSortOptions} />}
                 </div>
@@ -210,7 +210,7 @@ export default function VendorsIndex({ vendors, pendingVendors }: VendorsIndexPr
                                 <p className="font-display text-xl font-semibold">No recommended vendors yet</p>
                                 {isAdmin ? (
                                     <p className="text-muted-foreground mt-1 max-w-md text-sm">
-                                        When a vendor account lists a menu, it waits under Waiting for approval. Each one you approve shows up here
+                                        When a vendor account lists an offering, it waits under Waiting for approval. Each one you approve shows up here
                                         and on users' vendor needs with the same category.
                                     </p>
                                 ) : (
@@ -227,7 +227,7 @@ export default function VendorsIndex({ vendors, pendingVendors }: VendorsIndexPr
                             <p className="sheet text-muted-foreground rounded-2xl px-6 py-10 text-sm">No vendor matches this search or category.</p>
                         )
                     ) : (
-                        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                             {shownVendors.map((vendor) => (
                                 <div key={vendor.id} className="sheet flex flex-col gap-3 rounded-2xl p-4">
                                     <div className="space-y-1">
@@ -235,6 +235,9 @@ export default function VendorsIndex({ vendors, pendingVendors }: VendorsIndexPr
                                             <p className="leading-tight font-semibold">{vendor.name}</p>
                                             <span className="text-muted-foreground shrink-0 text-xs">{vendor.category}</span>
                                         </div>
+                                        {(vendor.owner || isAdmin) && (
+                                            <p className="text-muted-foreground text-xs">{vendor.owner ? `by ${vendor.owner}` : 'Added by admin'}</p>
+                                        )}
                                         <RatingSummary rating={vendor.rating} count={vendor.reviews_count} />
                                     </div>
                                     {vendor.description && <p className="text-sm">{vendor.description}</p>}
@@ -256,30 +259,25 @@ export default function VendorsIndex({ vendors, pendingVendors }: VendorsIndexPr
                                     <div className="mt-auto flex min-w-0 items-center gap-1 border-t pt-3">
                                         <VendorReviewsDialog vendor={vendor} />
                                         {isAdmin && (
-                                            <>
-                                                <span className="text-muted-foreground min-w-0 truncate px-3 text-sm">
-                                                    {vendor.owner ? `Managed by ${vendor.owner}` : 'Added by admin'}
-                                                </span>
-                                                <div className="ml-auto flex shrink-0 items-center gap-1">
-                                                    <VendorFormDialog
-                                                        vendor={vendor}
-                                                        trigger={
-                                                            <Button variant="ghost" size="icon" className="size-8" aria-label="Edit vendor">
-                                                                <Pencil className="size-4" />
-                                                            </Button>
-                                                        }
-                                                    />
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        className="size-8"
-                                                        aria-label="Delete vendor"
-                                                        onClick={() => deleteVendor(vendor)}
-                                                    >
-                                                        <Trash2 className="size-4" />
-                                                    </Button>
-                                                </div>
-                                            </>
+                                            <div className="ml-auto flex shrink-0 items-center gap-1">
+                                                <VendorFormDialog
+                                                    vendor={vendor}
+                                                    trigger={
+                                                        <Button variant="ghost" size="icon" className="size-8" aria-label="Edit vendor">
+                                                            <Pencil className="size-4" />
+                                                        </Button>
+                                                    }
+                                                />
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    className="size-8"
+                                                    aria-label="Delete vendor"
+                                                    onClick={() => deleteVendor(vendor)}
+                                                >
+                                                    <Trash2 className="size-4" />
+                                                </Button>
+                                            </div>
                                         )}
                                     </div>
                                 </div>

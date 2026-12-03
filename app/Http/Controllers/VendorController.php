@@ -15,8 +15,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Vendors recommended by the admin. Users read the approved ones and their reviews, the admin approves the menus
- * vendor accounts list, and a vendor account sees its own menus with their reviews.
+ * Vendors recommended by the admin. Users read the approved ones and their reviews, the admin approves the offerings
+ * vendor accounts list, and a vendor account sees its own offerings with their reviews.
  */
 class VendorController extends Controller
 {
@@ -31,14 +31,14 @@ class VendorController extends Controller
         }
 
         $vendors = $this->withReviews(RecommendedVendor::query()->approved())
-            ->when($user->is_admin, fn (Builder $query) => $query->with('owner:id,name,company_name'))
+            ->with('owner:id,name,company_name')
             ->orderByRaw('lower(category)')
             ->orderBy('name')
             ->get()
             ->map(fn (RecommendedVendor $vendor): array => [
                 ...$this->reviewedRow($vendor, $user),
-                // Only the admin needs to tell its own vendors from the ones a vendor account manages.
-                'owner' => $user->is_admin ? $vendor->owner?->displayName() : null,
+                // The vendor behind a listing. Null when the admin added it.
+                'owner' => $vendor->owner?->displayName(),
             ]);
 
         return Inertia::render('vendors/index', [

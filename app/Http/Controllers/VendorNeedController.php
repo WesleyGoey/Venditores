@@ -43,6 +43,7 @@ class VendorNeedController extends Controller
             'vendorNeed' => $vendorNeed,
             'recommendedVendors' => RecommendedVendor::query()
                 ->approved()
+                ->with('owner:id,name,company_name')
                 ->withAvg('reviews', 'rating')
                 ->withCount('reviews')
                 ->orderByRaw('lower(category)')
@@ -50,6 +51,7 @@ class VendorNeedController extends Controller
                 ->get()
                 ->map(fn (RecommendedVendor $vendor): array => [
                     ...$vendor->only(['id', 'name', 'category', 'description', 'contact', 'website', 'price_estimate', 'unit']),
+                    'owner' => $vendor->owner?->displayName(),
                     'rating' => $vendor->reviews_avg_rating !== null ? round((float) $vendor->reviews_avg_rating, 1) : null,
                     'reviews_count' => $vendor->reviews_count,
                     'matches_need' => VendorCategories::sameOrRelated($vendor->category, $vendorNeed->category),
@@ -114,9 +116,15 @@ class VendorNeedController extends Controller
     private function usedVendors(Collection $vendors, VendorNeed $vendorNeed): Collection
     {
         $reviews = VendorReview::summariesFor($vendors->pluck('name'));
+        $owners = RecommendedVendor::query()
+            ->whereIn('id', $vendors->pluck('recommended_vendor_id')->filter())
+            ->with('owner:id,name,company_name')
+            ->get()
+            ->mapWithKeys(fn (RecommendedVendor $vendor): array => [$vendor->id => $vendor->owner?->displayName()]);
 
         return $vendors->map(fn (array $vendor): array => [
             ...$vendor,
+            'owner' => $owners[$vendor['recommended_vendor_id']] ?? null,
             'matches_need' => VendorCategories::sameOrRelated($vendor['category'], $vendorNeed->category),
             'rating' => $reviews[VendorReview::keyFor($vendor['name'])]['rating'] ?? null,
             'reviews_count' => $reviews[VendorReview::keyFor($vendor['name'])]['reviews_count'] ?? 0,

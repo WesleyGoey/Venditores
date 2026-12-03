@@ -107,6 +107,8 @@ export interface RecommendedVendor {
     /** The price per unit. */
     price_estimate: number | null;
     unit: string | null;
+    /** The vendor account behind it, or null when the admin added it. */
+    owner?: string | null;
     rating: number | null;
     reviews_count: number;
     /** Only sent on a vendor need page: the category fits that need. */
@@ -131,6 +133,8 @@ export interface UsedVendor {
     category: string;
     event: string;
     event_date: string;
+    /** The vendor account behind it, when the vendor has one. */
+    owner?: string | null;
     /** Only sent on a vendor need page: the category fits that need. */
     matches_need?: boolean;
     rating: number | null;

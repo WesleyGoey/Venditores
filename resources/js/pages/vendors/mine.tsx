@@ -18,27 +18,27 @@ type MyVendor = RecommendedVendor & {
     my_review: null;
 };
 
-/** What a vendor account sees: the menus it listed, whether the admin approved them, and what committees wrote. One account is one vendor. */
+/** What a vendor account sees: the offerings it listed, whether the admin approved them, and what committees wrote. One account is one vendor. */
 export default function MyVendors({ vendors }: { vendors: MyVendor[] }) {
     const deleteVendor = (vendor: MyVendor) => {
-        if (confirm(`Delete the menu "${vendor.name}" and its reviews?`)) {
+        if (confirm(`Delete the offering "${vendor.name}" and its reviews?`)) {
             router.delete(route('my-vendors.destroy', vendor.id), { preserveScroll: true });
         }
     };
 
     return (
         <AppLayout>
-            <Head title="My menu" />
+            <Head title="My offerings" />
             <Heading
-                title="My menu"
-                description="List what you sell, each with its price per unit. The admin approves every new or changed menu before committees see it. Their reviews show up here."
+                title="My offerings"
+                description="List what you sell, each with its price per unit. The admin approves every new or changed offering before committees see it. Their reviews show up here."
             >
                 <VendorFormDialog
                     mine
                     trigger={
                         <Button>
                             <Plus />
-                            Add menu
+                            Add offering
                         </Button>
                     }
                 />
@@ -46,9 +46,9 @@ export default function MyVendors({ vendors }: { vendors: MyVendor[] }) {
 
             {vendors.length === 0 ? (
                 <div className="sheet rounded-2xl px-6 py-10">
-                    <p className="font-display text-xl font-semibold">You have not listed a menu yet</p>
+                    <p className="font-display text-xl font-semibold">You have not listed an offering yet</p>
                     <p className="text-muted-foreground mt-1 max-w-md text-sm">
-                        Add your first menu with its category, a contact, and its price per unit. After the admin approves it, event committees find
+                        Add your first offering with its category, a contact, and its price per unit. After the admin approves it, event committees find
                         it under recommended vendors.
                     </p>
                     <VendorFormDialog
@@ -56,7 +56,7 @@ export default function MyVendors({ vendors }: { vendors: MyVendor[] }) {
                         trigger={
                             <Button className="mt-5">
                                 <Plus />
-                                Add your first menu
+                                Add your first offering
                             </Button>
                         }
                     />
