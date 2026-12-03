@@ -9,12 +9,14 @@ use App\Models\VendorNeed;
 use App\Models\VendorReview;
 use Inertia\Testing\AssertableInertia as Assert;
 
-/** An order: a quote the user accepted in one of their events. */
-$order = function (User $user, string $vendorName = 'Dapur Nusantara', EventStatus $status = EventStatus::Completed): Quote {
+/** An order: a quote the user accepted in one of their events, added from a registered vendor unless $byHand. */
+$order = function (User $user, string $vendorName = 'Dapur Nusantara', EventStatus $status = EventStatus::Completed, bool $byHand = false): Quote {
     $event = Event::factory()->for($user)->create(['status' => $status]);
+    $vendor = $byHand ? null : (RecommendedVendor::query()->where('name', $vendorName)->first() ?? RecommendedVendor::factory()->create(['name' => $vendorName]));
 
     return Quote::factory()->accepted()->create([
         'vendor_need_id' => VendorNeed::factory()->create(['event_id' => $event->id])->id,
+        'recommended_vendor_id' => $vendor?->id,
         'vendor_name' => $vendorName,
     ]);
 };
@@ -29,7 +31,7 @@ test('a user reviews an order once and saving again edits that review', function
     expect(VendorReview::where('quote_id', $quote->id)->sole())
         ->rating->toBe(5)
         ->comment->toBe('On time after all')
-        ->vendor_name->toBe('dapur nusantara');
+        ->recommended_vendor_id->toBe($quote->recommended_vendor_id);
 });
 
 test('ordering the same vendor for another event allows another review', function () use ($order) {
@@ -43,13 +45,38 @@ test('ordering the same vendor for another event allows another review', functio
     expect(VendorReview::where('user_id', $user->id)->pluck('rating')->sort()->values()->all())->toBe([2, 5]);
 });
 
-test('an order of a recommended vendor counts toward that vendor', function () use ($order) {
+test('an order of a registered vendor counts toward that vendor', function () use ($order) {
     $user = User::factory()->create();
-    $vendor = RecommendedVendor::factory()->create(['name' => 'Dapur Nusantara']);
+    $quote = $order($user);
 
-    $this->actingAs($user)->put(route('quotes.review.store', $order($user, ' dapur nusantara ')), ['rating' => 4]);
+    $this->actingAs($user)->put(route('quotes.review.store', $quote), ['rating' => 4]);
 
-    expect($vendor->reviews()->sole())->rating->toBe(4)->vendor_name->toBeNull();
+    expect($quote->recommendedVendor->reviews()->sole())->rating->toBe(4)->vendor_name->toBeNull();
+});
+
+test('a vendor typed by hand cannot be reviewed, even when a registered vendor has the same name', function () use ($order) {
+    $user = User::factory()->create();
+    RecommendedVendor::factory()->create(['name' => 'Bebek Purnama']);
+
+    $this->actingAs($user)
+        ->put(route('quotes.review.store', $order($user, 'Bebek Purnama', byHand: true)), ['rating' => 5])
+        ->assertForbidden();
+
+    expect(VendorReview::count())->toBe(0);
+});
+
+test('history marks which orders can be reviewed', function () use ($order) {
+    $user = User::factory()->create();
+    $order($user);
+    $order($user, 'Bebek Purnama', byHand: true);
+
+    $this->actingAs($user)
+        ->get(route('history'))
+        ->assertInertia(fn (Assert $page) => $page->where('events', fn ($events) => collect($events)
+            ->flatMap(fn ($event) => $event['vendors'])
+            ->mapWithKeys(fn ($vendor) => [$vendor['name'] => $vendor['can_review']])
+            ->sortKeys()
+            ->all() === ['Bebek Purnama' => false, 'Dapur Nusantara' => true]));
 });
 
 test('only the owner of a completed event can review its order', function () use ($order) {

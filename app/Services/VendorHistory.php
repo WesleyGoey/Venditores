@@ -29,6 +29,7 @@ class VendorHistory
             ->unique(fn (Quote $quote): string => mb_strtolower($quote->vendor_name).'|'.mb_strtolower($quote->vendorNeed->category))
             ->take(self::LIMIT)
             ->map(fn (Quote $quote): array => [
+                'recommended_vendor_id' => $quote->recommended_vendor_id,
                 'name' => $quote->vendor_name,
                 'contact' => $quote->vendor_contact,
                 'price' => $quote->price,

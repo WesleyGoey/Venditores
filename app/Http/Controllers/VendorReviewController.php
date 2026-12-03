@@ -11,7 +11,6 @@ use App\Models\User;
 use App\Models\VendorReview;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class VendorReviewController extends Controller
 {
@@ -42,72 +41,26 @@ class VendorReviewController extends Controller
     }
 
     /**
-     * Review any vendor the user chose for one of their events, by name.
-     * A name that matches a recommended vendor goes to that vendor's reviews.
-     */
-    public function storeByName(Request $request): RedirectResponse
-    {
-        $user = $request->user();
-        abort_if($user->is_admin || $user->is_vendor, 403, 'Admins and vendors cannot review vendors.');
-
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'rating' => ['required', 'integer', 'between:1,5'],
-            'comment' => ['nullable', 'string', 'max:1000'],
-        ]);
-
-        $key = VendorReview::keyFor($data['name']);
-        abort_unless($this->hasChosen($user, $key), 403, 'You can only review vendors you chose for a completed event.');
-
-        $values = ['rating' => $data['rating'], 'comment' => $data['comment'] ?? null];
-
-        if ($recommended = $this->recommendedNamed($key)) {
-            $recommended->reviews()->updateOrCreate(['user_id' => $user->id], $values);
-        } else {
-            VendorReview::updateOrCreate(['vendor_name' => $key, 'user_id' => $user->id], $values);
-        }
-
-        return back()->with('success', 'Review saved.');
-    }
-
-    public function destroyByName(Request $request): RedirectResponse
-    {
-        $key = VendorReview::keyFor($request->validate(['name' => ['required', 'string', 'max:255']])['name']);
-        $recommended = $this->recommendedNamed($key);
-
-        VendorReview::query()
-            ->where('user_id', $request->user()->id)
-            ->where(fn ($query) => $recommended
-                ? $query->where('recommended_vendor_id', $recommended->id)
-                : $query->where('vendor_name', $key))
-            ->get()
-            ->each->delete();
-
-        return back()->with('success', 'Review deleted.');
-    }
-
-    /**
-     * Review one order: a vendor the user chose for one of their completed events. One review per order,
+     * Review one order: a registered vendor the user chose for one of their completed events. One review per order,
      * saving again edits it, and ordering the same vendor for another event allows another review.
+     * A vendor typed by hand is never reviewable: the same name can belong to many different businesses.
      */
     public function storeForOrder(Request $request, Quote $quote): RedirectResponse
     {
         $user = $request->user();
         abort_if($user->is_admin || $user->is_vendor, 403, 'Admins and vendors cannot review vendors.');
         abort_unless($this->isCompletedOrderOf($user, $quote), 403, 'You can only review a vendor you chose for a completed event.');
+        abort_unless($quote->isReviewable(), 403, 'Only vendors with an account can be reviewed.');
 
         $data = $request->validate([
             'rating' => ['required', 'integer', 'between:1,5'],
             'comment' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $key = VendorReview::keyFor($quote->vendor_name);
-        $recommended = $this->recommendedNamed($key);
-
         VendorReview::updateOrCreate(['quote_id' => $quote->id], [
             'user_id' => $user->id,
-            'recommended_vendor_id' => $recommended?->id,
-            'vendor_name' => $recommended ? null : $key,
+            'recommended_vendor_id' => $quote->recommended_vendor_id,
+            'vendor_name' => null,
             'rating' => $data['rating'],
             'comment' => $data['comment'] ?? null,
         ]);
@@ -130,20 +83,5 @@ class VendorReviewController extends Controller
         return $quote->status === QuoteStatus::Accepted
             && $event->user()->is($user)
             && $event->status === EventStatus::Completed;
-    }
-
-    private function hasChosen(User $user, string $key): bool
-    {
-        return Quote::query()
-            ->where('status', QuoteStatus::Accepted->value)
-            ->whereRaw('lower(trim(vendor_name)) = ?', [$key])
-            // Anyone can type a quote and accept it, so only an event the user marked completed counts as having worked with the vendor.
-            ->whereHas('vendorNeed.event', fn ($events) => $events->whereBelongsTo($user)->where('status', EventStatus::Completed->value))
-            ->exists();
-    }
-
-    private function recommendedNamed(string $key): ?RecommendedVendor
-    {
-        return RecommendedVendor::query()->approved()->where(DB::raw('lower(name)'), $key)->first();
     }
 }

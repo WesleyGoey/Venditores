@@ -22,8 +22,8 @@ class HistoryController extends Controller
 
         $events = $user->events()
             ->where('status', EventStatus::Completed->value)
-            ->with(['vendorNeeds' => fn($needs) => $needs
-                ->with(['quotes' => fn($quotes) => $quotes->where('status', QuoteStatus::Accepted->value)])
+            ->with(['vendorNeeds' => fn ($needs) => $needs
+                ->with(['quotes' => fn ($quotes) => $quotes->where('status', QuoteStatus::Accepted->value)])
                 ->orderBy('category')])
             ->orderByDesc('event_date')
             ->get();
@@ -35,17 +35,18 @@ class HistoryController extends Controller
             ->get(['quote_id', 'rating', 'comment'])
             ->keyBy('quote_id');
 
-        $events = $events->map(fn(Event $event): array => [
+        $events = $events->map(fn (Event $event): array => [
             'id' => $event->id,
             'name' => $event->name,
             'event_date' => $event->event_date->toDateString(),
             'location' => $event->location,
             'status' => $event->status,
             'vendors' => $event->vendorNeeds
-                ->filter(fn(VendorNeed $need): bool => $need->quotes->isNotEmpty())
-                ->map(fn(VendorNeed $need): array => [
+                ->filter(fn (VendorNeed $need): bool => $need->quotes->isNotEmpty())
+                ->map(fn (VendorNeed $need): array => [
                     'need_id' => $need->id,
                     'quote_id' => $need->quotes->first()->id,
+                    'can_review' => $need->quotes->first()->isReviewable(),
                     'review' => $orderReviews->get($need->quotes->first()->id)?->only(['rating', 'comment']),
                     'category' => $need->category,
                     'name' => $need->quotes->first()->vendor_name,

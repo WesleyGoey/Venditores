@@ -17,6 +17,8 @@ interface UsedVendor {
     need_id: number;
     /** The accepted quote, which is the order a review belongs to. */
     quote_id: number;
+    /** Only a vendor with an account can be reviewed; one typed by hand can share its name with other businesses. */
+    can_review: boolean;
     /** The user's own review of this order. */
     review: { rating: number; comment: string | null } | null;
     category: string;
@@ -120,7 +122,7 @@ export default function HistoryIndex({ events, reviews }: { events: HistoryEvent
                         {shownEvents.map((event) => {
                             // While searching, every matching event stays open so the matching vendor is visible.
                             const open = needle !== '' || openIds.has(event.id);
-                            const toReview = event.vendors.filter((vendor) => vendor.review === null).length;
+                            const toReview = event.vendors.filter((vendor) => vendor.can_review && vendor.review === null).length;
                             const toggle = (next: boolean) =>
                                 setOpenIds((current) => {
                                     const ids = new Set(current);
@@ -190,29 +192,36 @@ export default function HistoryIndex({ events, reviews }: { events: HistoryEvent
                                                                             <p className="text-sm whitespace-pre-line">{vendor.review.comment}</p>
                                                                         )}
                                                                     </div>
-                                                                ) : (
+                                                                ) : vendor.can_review ? (
                                                                     <p className="text-primary text-sm font-medium">Needs your review</p>
+                                                                ) : (
+                                                                    <p className="text-muted-foreground text-sm">
+                                                                        Added by hand, so it cannot be reviewed. Only vendors with an account can be
+                                                                        reviewed.
+                                                                    </p>
                                                                 )}
-                                                                <VendorReviewsDialog
-                                                                    key={`${vendor.quote_id}-${vendor.review?.rating ?? 0}`}
-                                                                    vendor={{
-                                                                        name: vendor.name,
-                                                                        ...(reviews[vendor.name.trim().toLowerCase()] ?? noReviews),
-                                                                        my_review: vendor.review,
-                                                                    }}
-                                                                    quoteId={vendor.quote_id}
-                                                                    trigger={
-                                                                        <Button
-                                                                            variant="outline"
-                                                                            size="sm"
-                                                                            className="shrink-0"
-                                                                            aria-label={`${vendor.review ? 'Edit your review of' : 'Review'} ${vendor.name}`}
-                                                                        >
-                                                                            <Pencil />
-                                                                            {vendor.review ? 'Edit' : 'Review'}
-                                                                        </Button>
-                                                                    }
-                                                                />
+                                                                {vendor.can_review && (
+                                                                    <VendorReviewsDialog
+                                                                        key={`${vendor.quote_id}-${vendor.review?.rating ?? 0}`}
+                                                                        vendor={{
+                                                                            name: vendor.name,
+                                                                            ...(reviews[vendor.name.trim().toLowerCase()] ?? noReviews),
+                                                                            my_review: vendor.review,
+                                                                        }}
+                                                                        quoteId={vendor.quote_id}
+                                                                        trigger={
+                                                                            <Button
+                                                                                variant="outline"
+                                                                                size="sm"
+                                                                                className="shrink-0"
+                                                                                aria-label={`${vendor.review ? 'Edit your review of' : 'Review'} ${vendor.name}`}
+                                                                            >
+                                                                                <Pencil />
+                                                                                {vendor.review ? 'Edit' : 'Review'}
+                                                                            </Button>
+                                                                        }
+                                                                    />
+                                                                )}
                                                             </div>
                                                         </li>
                                                     ))}

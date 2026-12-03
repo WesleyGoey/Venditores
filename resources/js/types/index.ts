@@ -122,6 +122,8 @@ export interface VendorReview {
 }
 
 export interface UsedVendor {
+    /** Set when the vendor has an account; a new quote from it stays linked, so it can be reviewed. */
+    recommended_vendor_id: number | null;
     name: string;
     contact: string | null;
     price: number;

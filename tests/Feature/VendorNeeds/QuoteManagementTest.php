@@ -3,6 +3,7 @@
 use App\Enums\ProcurementStatus;
 use App\Enums\QuoteStatus;
 use App\Models\Quote;
+use App\Models\RecommendedVendor;
 use App\Models\User;
 use App\Models\VendorNeed;
 
@@ -183,4 +184,37 @@ test('a quote added as accepted becomes the only chosen quote of the need', func
 
     expect($before->refresh()->status)->toBe(QuoteStatus::Pending)
         ->and($need->quotes()->where('status', QuoteStatus::Accepted->value)->count())->toBe(1);
+});
+
+test('a quote added from a registered vendor stays linked to it, and renaming it drops the link', function () {
+    $need = VendorNeed::factory()->create();
+    $vendor = RecommendedVendor::factory()->create(['name' => 'Dapur Nusantara']);
+
+    $this->actingAs($need->event->user)
+        ->post(route('events.vendor-needs.quotes.store', [$need->event, $need]), [
+            'recommended_vendor_id' => $vendor->id,
+            'vendor_name' => 'Dapur Nusantara',
+            'price' => 5_000_000,
+        ])
+        ->assertSessionHasNoErrors();
+
+    $quote = $need->quotes()->sole();
+    expect($quote->recommended_vendor_id)->toBe($vendor->id);
+
+    $this->actingAs($need->event->user)
+        ->patch(route('events.vendor-needs.quotes.update', [$need->event, $need, $quote]), ['vendor_name' => 'Dapur Lain']);
+
+    expect($quote->refresh()->recommended_vendor_id)->toBeNull();
+});
+
+test('a quote cannot link to a vendor the admin has not approved', function () {
+    $need = VendorNeed::factory()->create();
+
+    $this->actingAs($need->event->user)
+        ->post(route('events.vendor-needs.quotes.store', [$need->event, $need]), [
+            'recommended_vendor_id' => RecommendedVendor::factory()->pending()->create()->id,
+            'vendor_name' => 'Pending Hall',
+            'price' => 1_000_000,
+        ])
+        ->assertSessionHasErrors('recommended_vendor_id');
 });

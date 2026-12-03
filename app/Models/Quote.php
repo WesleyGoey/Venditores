@@ -19,6 +19,7 @@ class Quote extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'recommended_vendor_id',
         'vendor_name',
         'vendor_contact',
         'price',
@@ -54,5 +55,23 @@ class Quote extends Model
     public function vendorNeed(): BelongsTo
     {
         return $this->belongsTo(VendorNeed::class);
+    }
+
+    /**
+     * The registered vendor the quote was added from. Null for a vendor typed by hand.
+     *
+     * @return BelongsTo<RecommendedVendor, $this>
+     */
+    public function recommendedVendor(): BelongsTo
+    {
+        return $this->belongsTo(RecommendedVendor::class);
+    }
+
+    /**
+     * Only a registered vendor can be reviewed: a name typed by hand can belong to many different businesses.
+     */
+    public function isReviewable(): bool
+    {
+        return $this->recommended_vendor_id !== null;
     }
 }

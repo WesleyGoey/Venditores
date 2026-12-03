@@ -72,7 +72,7 @@ interface VendorCardProps {
     priceLabel: string;
     price: number | null;
     links: ReactNode;
-    defaults: { vendor_name: string; vendor_contact: string; price: string; notes: string };
+    defaults: { recommended_vendor_id: number | null; vendor_name: string; vendor_contact: string; price: string; notes: string };
 }
 
 /** One vendor as a card: who, what they offer, price, and one clear action. */
@@ -273,6 +273,7 @@ export default function VendorPicker({ eventId, vendorNeedId, needCategory, rela
                                         )
                                     }
                                     defaults={{
+                                        recommended_vendor_id: vendor.id,
                                         vendor_name: vendor.name,
                                         vendor_contact: [vendor.contact, vendor.website].filter(Boolean).join(' · '),
                                         price: vendor.price_estimate !== null ? String(vendor.price_estimate) : '',
@@ -296,6 +297,7 @@ export default function VendorPicker({ eventId, vendorNeedId, needCategory, rela
                                     price={vendor.price}
                                     links={vendor.contact && <p className="text-muted-foreground text-xs">{vendor.contact}</p>}
                                     defaults={{
+                                        recommended_vendor_id: vendor.recommended_vendor_id,
                                         vendor_name: vendor.name,
                                         vendor_contact: vendor.contact ?? '',
                                         price: String(vendor.price),

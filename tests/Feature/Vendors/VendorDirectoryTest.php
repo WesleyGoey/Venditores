@@ -7,7 +7,6 @@ use App\Models\Quote;
 use App\Models\RecommendedVendor;
 use App\Models\User;
 use App\Models\VendorNeed;
-use App\Models\VendorReview;
 use Inertia\Testing\AssertableInertia as Assert;
 
 $vendorData = fn (array $overrides = []): array => [
@@ -184,73 +183,6 @@ describe('picking a vendor on a vendor need', function () {
                 ->where('recommendedVendors.0.matches_need', true)
                 ->where('usedVendors', fn ($used) => collect($used)->firstWhere('name', 'AW')['matches_need'] === true
                     && collect($used)->firstWhere('name', 'Grand Hall')['matches_need'] === false));
-    });
-});
-
-describe('reviewing a vendor the user entered themselves', function () {
-    function chosenVendor(string $name, EventStatus $eventStatus = EventStatus::Completed): User
-    {
-        $user = User::factory()->create();
-        $need = VendorNeed::factory()->for(Event::factory()->for($user)->create(['status' => $eventStatus]))->create(['category' => 'Katering & Konsumsi']);
-        Quote::factory()->for($need)->create(['vendor_name' => $name, 'status' => QuoteStatus::Accepted]);
-
-        return $user;
-    }
-
-    test('a user can review a vendor they chose and sees it in history and when picking vendors', function () {
-        $user = chosenVendor('AW Catering');
-
-        $this->actingAs($user)
-            ->put(route('vendor-reviews.store'), ['name' => 'aw catering ', 'rating' => 4, 'comment' => 'On time'])
-            ->assertSessionHas('success');
-
-        $review = VendorReview::sole();
-        expect($review->vendor_name)->toBe('aw catering')
-            ->and($review->recommended_vendor_id)->toBeNull();
-
-        $this->actingAs($user)->get(route('history'))->assertInertia(fn (Assert $page) => $page
-            ->where('reviews.aw catering.rating', 4)
-            ->where('reviews.aw catering.my_review.comment', 'On time'));
-
-        $need = VendorNeed::factory()->for(Event::factory()->for($user)->create())->create(['category' => 'Catering']);
-        $this->actingAs($user)->get(route('events.vendor-needs.show', [$need->event, $need]))->assertInertia(fn (Assert $page) => $page
-            ->where('usedVendors.0.rating', 4)
-            ->where('usedVendors.0.reviews_count', 1));
-    });
-
-    test('a review by name of a recommended vendor goes to that vendor', function () {
-        $user = chosenVendor('Dapur Nusantara');
-        $vendor = RecommendedVendor::factory()->create(['name' => 'Dapur Nusantara']);
-
-        $this->actingAs($user)->put(route('vendor-reviews.store'), ['name' => 'Dapur Nusantara', 'rating' => 5]);
-
-        expect($vendor->reviews()->pluck('rating')->all())->toBe([5])
-            ->and(VendorReview::whereNotNull('vendor_name')->count())->toBe(0);
-    });
-
-    test('a user cannot review a vendor they never chose', function () {
-        $this->actingAs(chosenVendor('AW Catering'))
-            ->put(route('vendor-reviews.store'), ['name' => 'Someone Else', 'rating' => 1])
-            ->assertForbidden();
-
-        expect(VendorReview::count())->toBe(0);
-    });
-
-    test('a vendor of an event that is not completed cannot be reviewed yet', function () {
-        $this->actingAs(chosenVendor('AW Catering', EventStatus::Ongoing))
-            ->put(route('vendor-reviews.store'), ['name' => 'AW Catering', 'rating' => 5])
-            ->assertForbidden();
-
-        expect(VendorReview::count())->toBe(0);
-    });
-
-    test('a user can delete their review of a vendor they entered', function () {
-        $user = chosenVendor('AW Catering');
-        $this->actingAs($user)->put(route('vendor-reviews.store'), ['name' => 'AW Catering', 'rating' => 3]);
-
-        $this->actingAs($user)->delete(route('vendor-reviews.destroy'), ['name' => 'AW Catering'])->assertSessionHas('success');
-
-        expect(VendorReview::count())->toBe(0);
     });
 });
 

@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\QuoteStatus;
+use App\Enums\VendorStatus;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -27,6 +28,8 @@ class StoreQuoteRequest extends FormRequest
     public function rules(): array
     {
         return [
+            // Set when the quote comes from a registered vendor, which makes it reviewable later.
+            'recommended_vendor_id' => ['nullable', 'integer', Rule::exists('recommended_vendors', 'id')->where('status', VendorStatus::Approved->value)],
             'vendor_name' => ['required', 'string', 'max:255'],
             'vendor_contact' => ['nullable', 'string', 'max:255'],
             'price' => ['required', 'integer', 'min:0', 'max:'.StoreEventRequest::MAX_BUDGET],

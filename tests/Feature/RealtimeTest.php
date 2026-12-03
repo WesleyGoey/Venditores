@@ -125,7 +125,7 @@ describe('what triggers a ping', function () {
     test('deleting a review from history pings everyone too', function () {
         $user = User::factory()->create();
         $event = Event::factory()->for($user)->create(['status' => EventStatus::Completed]);
-        $quote = Quote::factory()->accepted()->for(VendorNeed::factory()->for($event))->create();
+        $quote = Quote::factory()->accepted()->for(VendorNeed::factory()->for($event))->create(['recommended_vendor_id' => RecommendedVendor::factory()->create()->id]);
         $this->actingAs($user)->put(route('quotes.review.store', $quote), ['rating' => 4]);
         app(RealtimeNotifier::class)->flush();
         Http::fake(['supabase.test/realtime/*' => Http::response('', 202)]);

@@ -39,6 +39,11 @@ class QuoteController extends Controller
     {
         $quote->fill($request->validated());
 
+        // A renamed quote is no longer the registered vendor it came from.
+        if ($quote->isDirty('vendor_name')) {
+            $quote->recommended_vendor_id = null;
+        }
+
         if ($quote->isDirty('price') && $quote->spec_score !== null) {
             $quote->fill($this->calculator->calculate($quote->spec_score, $quote->price, $vendorNeed->allocated_budget));
         }
