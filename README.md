@@ -34,9 +34,9 @@ Aplikasi web untuk panitia acara yang membantu mengatur pengadaan vendor dari aw
 
 | Nama | NIM | Branch | Tugas |
 |---|---|---|---|
-| Wesley Goeinawan | 0706012410011 | `wes` | Struktur data, CRUD event, halaman event |
-| Angga Dhammika Jaya | 0706012410017 | `ang` | Fondasi dan konfigurasi, navigasi, kebutuhan vendor dan penawaran, dashboard, deploy |
-| Keane Juan Suryanto | 0706012410004 | `kin` | Integrasi Gemini, analisis proposal, AI matching, pencarian vendor online |
+| Wesley Goeinawan | 0706012410011 | `wes` | Struktur data (tabel, model, enum, factory), CRUD dan halaman event, tandai event selesai, status event dan pengadaan, tanda deadline, review hanya untuk vendor berakun, pencarian tanpa spasi, pengaturan profil dan password, deploy otomatis (GitHub Actions), dokumentasi README dan Supabase |
+| Angga Dhammika Jaya | 0706012410017 | `ang` | Fondasi project (Laravel 13, routes), Supabase (Auth, PostgreSQL, Storage, Realtime), email, kebutuhan vendor dan penawaran, navigasi top bar, landing page dan branding, desain UI dan tampilan responsif, nama usaha dan harga per unit vendor, Gemini Lite |
+| Keane Juan Suryanto | 0706012410004 | `kin` | Integrasi Gemini, analisis proposal, AI matching dan skor, pembagian anggaran, risiko deadline, batas pemakaian AI, pencarian vendor online (Tavily), akun vendor dan persetujuan admin, halaman vendor, review vendor per pesanan, History, harga penawaran per unit, sorting dan filter |
 
 
 ---
