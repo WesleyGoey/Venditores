@@ -48,10 +48,10 @@ export function StatusMark({ kind, className }: { kind: MarkKind; className?: st
     }
 }
 
-function MarkedLabel({ meta, className }: { meta: StatusMeta; className?: string }) {
+function MarkedLabel({ meta, className, markClassName }: { meta: StatusMeta; className?: string; markClassName?: string }) {
     return (
         <span className={cn('inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap', className)} title={meta.description}>
-            <StatusMark kind={meta.mark} />
+            <StatusMark kind={meta.mark} className={markClassName} />
             {meta.label}
         </span>
     );
@@ -73,8 +73,17 @@ export function VendorStatusBadge({ status, className }: { status: VendorStatus;
     return <MarkedLabel meta={vendorMeta[status]} className={className} />;
 }
 
+/** Urgent is the one red status: the event is 30 days or less away. */
 export function RiskBadge({ level, className }: { level: RiskLevel; className?: string }) {
-    return <MarkedLabel meta={riskMeta[level]} className={className} />;
+    const urgent = level === 'urgent';
+
+    return (
+        <MarkedLabel
+            meta={riskMeta[level]}
+            className={cn(className, urgent && 'text-destructive')}
+            markClassName={urgent ? 'bg-destructive text-white' : undefined}
+        />
+    );
 }
 
 /** A real flag (the event cannot run without this vendor), so it keeps a hairline box, in ink rather than a status hue. */
