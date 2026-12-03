@@ -50,9 +50,11 @@ Aplikasi web untuk panitia acara yang membantu mengatur pengadaan vendor dari aw
     <li>
       <a href="#-fitur">Fitur</a>
       <ul>
+        <li><a href="#status-event">Status event</a></li>
         <li><a href="#status-pengadaan">Status pengadaan</a></li>
         <li><a href="#status-penawaran">Status penawaran</a></li>
-        <li><a href="#vendor-rekomendasi-dan-review">Vendor rekomendasi dan review</a></li>
+        <li><a href="#peran-akun">Peran akun</a></li>
+        <li><a href="#review-vendor">Review vendor</a></li>
         <li><a href="#ai-matching">AI matching</a></li>
         <li><a href="#risiko">Risiko</a></li>
         <li><a href="#batas-pemakaian-ai">Batas pemakaian AI</a></li>
@@ -75,7 +77,7 @@ Aplikasi web untuk panitia acara yang membantu mengatur pengadaan vendor dari aw
 ## 💡 Tentang Project
 
 
-Panitia mengunggah **proposal PDF**, lalu **Google Gemini** menyusun daftar kebutuhan vendor beserta anggarannya. Setelah itu panitia mencari vendor, membandingkan penawaran, dan memantau risiko dari **dashboard**.
+Panitia mengunggah **proposal PDF**, lalu **Google Gemini** menyusun daftar kebutuhan vendor beserta anggarannya. Setelah itu panitia mencari vendor, membandingkan penawaran dengan skor AI, memilih vendor, dan memantau risiko tiap event. Setelah acara selesai, panitia memberi review untuk vendor yang dipakai. Vendor punya akun sendiri untuk menawarkan menunya, dan admin menyetujuinya sebelum panitia bisa melihatnya.
 
 
 > 🌐 Website: **[venditores.fsd.my.id][Website-url]**
@@ -93,7 +95,8 @@ flowchart LR
     C --> D[🔎 Vendor rekomendasi / cari online]
     D --> E[💬 Catat & bandingkan penawaran]
     E --> F[✅ Pilih vendor]
-    F --> G[📊 Pantau dashboard & risiko]
+    F --> G[🏁 Tandai event selesai]
+    G --> H[⭐ Review vendor di History]
 ```
 
 
@@ -104,18 +107,29 @@ flowchart LR
 
 | | Fitur | Penjelasan |
 |:---:|---|---|
-| 🔐 | **Akun** | Daftar, login, reset password, dan verifikasi email lewat **Supabase Auth**. |
-| 📅 | **Event** | Cukup pilih proposal PDF (maks. 10 MB). Kolom nama, tanggal, lokasi, anggaran, dan deskripsi langsung terisi dari isi proposal. Semua bisa diubah. |
+| 🔐 | **Akun** | Daftar sebagai **panitia** atau **vendor**, login, reset password, dan verifikasi email lewat **Supabase Auth**. |
+| 📅 | **Event** | Cukup pilih proposal PDF (maks. 10 MB). Kolom nama, tanggal, lokasi, anggaran, dan deskripsi langsung terisi dari isi proposal. Semua bisa diubah. Daftar event bisa dicari, difilter per status, dan diurutkan. Event ditandai **Completed** lewat tombol **Mark as completed**, dan bisa dibatalkan lewat **Mark as not completed**. |
 | 🤖 | **Analisis proposal** | Gemini membaca proposal lalu menulis ringkasan, skala acara, perkiraan peserta, dan kategori vendor beserta persentase anggaran. Persentase itu diubah menjadi Rupiah sehingga total alokasi selalu sama dengan anggaran event. |
 | 📋 | **Kebutuhan vendor** | Tambah, ubah, hapus, dan tandai sebagai vital. Panel anggaran menunjukkan total, yang sudah dialokasikan, dan sisanya. |
-| ⭐ | **Vendor rekomendasi** | Daftar vendor dari admin. Di halaman kebutuhan vendor, user memfilter per kategori lalu klik **Add as quote** untuk langsung memasukkannya ke penawaran. |
-| 🕘 | **History** | Menu History menampilkan semua event beserta vendor yang dipakai (per event atau per vendor). Vendor yang pernah dipakai juga muncul di tab **History** saat memilih vendor, dan bisa langsung dijadikan penawaran. |
-| 💭 | **Review vendor** | Setiap user bisa memberi rating 1–5 dan komentar untuk vendor rekomendasi. Satu user hanya satu review per vendor (bisa diubah). |
+| 🏪 | **Akun vendor** | Vendor mendaftar sendiri lalu mengisi menunya di **My menu**, masing-masing dengan harga per unit. Setiap menu baru atau yang diubah harus disetujui admin dulu. Kalau ditolak, vendor melihat catatan dari admin. |
+| ⭐ | **Vendor rekomendasi** | Menu vendor yang sudah disetujui admin, lengkap dengan rating. Di halaman kebutuhan vendor, panitia memfilter per kategori lalu klik **Add as quote** untuk langsung memasukkannya ke penawaran. |
+| 🕘 | **History** | Menu History menampilkan event yang sudah **Completed** beserta vendor yang dipilih dan harganya. Vendor yang pernah dipakai juga muncul di tab **History** saat memilih vendor, dan bisa langsung dijadikan penawaran. |
+| 💭 | **Review vendor** | Dari History, panitia memberi rating 1–5 dan komentar untuk vendor yang dipilih. Hanya vendor yang punya akun yang bisa direview. Lihat [Review vendor](#review-vendor). |
 | 🔎 | **Cari vendor online** | Tombol **"Find vendors online"** mencari halaman web lewat **Tavily**, lalu Gemini menyusun vendor dari hasil pencarian itu sesuai kategori dan lokasi event, lengkap dengan harga perkiraan, kontak, website, dan sumbernya. Hasilnya bisa dijadikan penawaran lewat **"Add as quote"**. |
-| 💬 | **Penawaran** | Catat manual, dari vendor rekomendasi, atau dari hasil pencarian online. Pilih dengan tombol **Choose**, atau tolak. |
+| 💬 | **Penawaran** | Catat manual, dari vendor rekomendasi, atau dari hasil pencarian online. Harga bisa diisi total atau per unit (harga × jumlah). Pilih dengan tombol **Choose**, atau tolak. |
 | 🎯 | **AI matching** | Gemini menilai isi penawaran terhadap spesifikasi. Nama vendor tidak dikirim ke AI. Sistem menilai harga: makin murah makin tinggi. |
-| ⏰ | **Risiko** | Dihitung dari sisa hari menuju acara, tanpa AI. |
-| 📊 | **Dashboard** | Jumlah event, kebutuhan vendor, penawaran, total anggaran, status pipeline, kebutuhan kritis, dan peringatan risiko. |
+| ⏰ | **Risiko** | Dihitung dari sisa hari menuju acara, tanpa AI. Tanda **Urgent** berwarna merah muncul di samping nama event. |
+| 🔍 | **Pencarian** | Kolom search di Events, Vendors, History, dan pemilih vendor tidak membedakan huruf besar dan spasi: `nasiuduk` tetap menemukan **Nasi Uduk**. |
+| ⚡ | **Realtime** | Halaman ikut berubah tanpa refresh saat data berubah, misalnya review baru langsung muncul di halaman Vendors. |
+
+
+### Status event
+
+
+| Status | Arti |
+|---|---|
+| **Not completed** | Event masih disiapkan |
+| **Completed** | Event sudah selesai dan muncul di History |
 
 
 ### Status pengadaan
@@ -123,11 +137,18 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    A[Not started] --> B[Finding vendors] --> C[Comparing offers] --> D[Vendor chosen] --> E[Paid]
+    A[Not started] --> B[Finding vendors] --> C[Vendor chosen]
 ```
 
 
-Status berubah otomatis saat panitia bekerja dengan penawaran, kecuali **Paid** yang diatur manual. Tombol **"Status help"** menjelaskan arti tiap status.
+| Status | Arti |
+|---|---|
+| **Not started** | Belum ada penawaran |
+| **Finding vendors** | Sudah ada penawaran, belum ada yang dipilih |
+| **Vendor chosen** | Satu vendor sudah dipilih |
+
+
+Status selalu berubah otomatis mengikuti penawaran, dan ikut mundur kalau penawaran yang dipilih dihapus atau dibatalkan. Tombol **"Status help"** menjelaskan arti tiap status.
 
 
 ### Status penawaran
@@ -140,13 +161,23 @@ Status berubah otomatis saat panitia bekerja dengan penawaran, kecuali **Paid** 
 | **Declined** | Penawaran ditolak |
 
 
-### Vendor rekomendasi dan review
+### Peran akun
 
 
 | Peran | Bisa apa |
 |---|---|
-| **User** | Event, anggaran, kebutuhan vendor, penawaran, dashboard, history, melihat vendor rekomendasi dan memberi review |
-| **Admin** | Hanya menu **Vendors**: tambah, ubah, hapus vendor rekomendasi, melihat review, dan melihat vendor yang dimasukkan user di tab **"Added by users"**. Admin tidak punya event, dashboard, atau penawaran, dan tidak bisa memberi review |
+| **Panitia** | Event, anggaran, kebutuhan vendor, penawaran, History, melihat vendor rekomendasi, dan mereview vendor yang dipilih |
+| **Vendor** | Hanya halaman **My menu**: tambah, ubah, dan hapus menu sendiri, melihat status persetujuan dan catatan admin, serta membaca review untuk menunya |
+| **Admin** | Hanya menu **Vendors**: menyetujui atau menolak menu vendor (wajib memberi catatan kalau menolak) di tab **Waiting for approval**, mengubah dan menghapus vendor, serta melihat review. Admin tidak punya event atau penawaran, dan tidak bisa memberi review |
+
+
+### Review vendor
+
+
+- Review ditulis dari **History**, untuk vendor yang dipilih (**Chosen**) di event yang sudah **Completed**. Satu pesanan satu review, dan bisa diubah.
+- **Hanya vendor yang punya akun yang bisa direview**, yaitu penawaran yang dibuat lewat **Add as quote** dari vendor rekomendasi (atau dari tab History untuk vendor itu).
+- Vendor yang diketik manual atau dari **Find vendors online** tidak bisa direview, walaupun namanya sama dengan vendor terdaftar. Nama seperti "Bebek Purnama" bisa dipakai banyak usaha yang berbeda, jadi review hanya boleh masuk ke akun yang jelas pemiliknya.
+- Kalau nama vendor di penawaran diubah, tautan ke akun vendor dilepas.
 
 
 ### AI matching
@@ -177,6 +208,7 @@ Skor spesifikasi hanya dari isi penawaran ("Offer details"). Nama vendor tidak d
 | 🔴 **Urgent** | 30 hari atau kurang |
 | 🟠 **Warning** | 60 hari atau kurang |
 | 🟢 **Low** | lebih dari 60 hari |
+| ⚪ **Date passed** | tanggal acara sudah lewat |
 
 
 ### Batas pemakaian AI
@@ -240,6 +272,7 @@ Buka 👉 **http://127.0.0.1:8000**
 | Variabel | Keterangan |
 |---|---|
 | `GEMINI_API_KEY` | Tanpa key, hanya fitur AI yang tidak jalan. |
+| `GEMINI_MODEL` / `GEMINI_LITE_MODEL` | Model utama untuk membaca PDF proposal, dan model Lite yang lebih hemat untuk tugas teks saja. Bawaannya sudah diisi di `.env.example`. |
 | `TAVILY_API_KEY` | Untuk **Find vendors online**. Daftar gratis di [tavily.com](https://tavily.com) (1.000 pencarian per bulan). |
 | `MAIL_MAILER=log` | Email tidak dikirim, link verifikasi ada di `storage/logs/laravel.log`. |
 
