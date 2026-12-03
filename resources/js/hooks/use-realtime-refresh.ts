@@ -50,6 +50,8 @@ export function useRealtimeRefresh(): void {
                 }
 
                 lastReload = Date.now();
+                // The other pages the user may open next are stale as well, so they are fetched fresh.
+                router.flushAll();
                 router.reload({ async: true });
             }, wait);
         };
@@ -83,7 +85,25 @@ export function useRealtimeRefresh(): void {
 
                 const supabase = createClient(realtime.url, realtime.key, { auth: { persistSession: false, autoRefreshToken: false } });
 
-                realtime.topics.forEach((topic) => supabase.channel(topic).on('broadcast', { event: 'changed' }, reload).subscribe());
+                realtime.topics.forEach((topic) => {
+                    let connectedBefore = false;
+
+                    supabase
+                        .channel(topic)
+                        .on('broadcast', { event: 'changed' }, reload)
+                        .subscribe((status) => {
+                            if (status !== 'SUBSCRIBED') {
+                                return;
+                            }
+
+                            // Pings sent while the connection was down are gone, so a reconnect reloads once to catch up.
+                            if (connectedBefore) {
+                                reload();
+                            }
+
+                            connectedBefore = true;
+                        });
+                });
 
                 cleanup = () => void supabase.removeAllChannels();
             })

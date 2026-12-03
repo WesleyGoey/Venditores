@@ -13,6 +13,8 @@ declare global {
 router.on('before', (event) => {
     if (event.detail.visit.method !== 'get') {
         event.detail.visit.showProgress = false;
+        // A save changes what other pages show, so pages prefetched on hover are stale now.
+        router.flushAll();
     }
 });
 

@@ -256,7 +256,7 @@ export default function VendorsIndex({ vendors, pendingVendors }: VendorsIndexPr
                                         )}
                                     </div>
                                     <div className="mt-auto flex min-w-0 items-center gap-1 border-t pt-3">
-                                        <VendorReviewsDialog key={`${vendor.id}-${vendor.reviews_count}`} vendor={vendor} />
+                                        <VendorReviewsDialog vendor={vendor} />
                                         {isAdmin && (
                                             <>
                                                 <span className="text-muted-foreground min-w-0 truncate px-3 text-sm">

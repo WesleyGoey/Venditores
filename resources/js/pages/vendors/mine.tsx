@@ -97,7 +97,7 @@ export default function MyVendors({ vendors }: { vendors: MyVendor[] }) {
                                 {vendor.status === 'approved' ? (
                                     <div className="space-y-1">
                                         <RatingSummary rating={vendor.rating} count={vendor.reviews_count} />
-                                        <VendorReviewsDialog key={`${vendor.id}-${vendor.reviews_count}`} vendor={vendor} />
+                                        <VendorReviewsDialog vendor={vendor} />
                                     </div>
                                 ) : (
                                     <p className="text-muted-foreground text-xs">

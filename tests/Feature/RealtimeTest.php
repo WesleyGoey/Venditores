@@ -136,6 +136,19 @@ describe('what triggers a ping', function () {
         expect(broadcastTopics())->toContain([topicFor('vendors')]);
     });
 
+    test('deleting an account pings everyone, because its reviews disappear with it', function () {
+        $user = User::factory()->create();
+        VendorReview::create(['recommended_vendor_id' => RecommendedVendor::factory()->create()->id, 'user_id' => $user->id, 'rating' => 5]);
+        app(RealtimeNotifier::class)->flush();
+        Http::fake(['supabase.test/realtime/*' => Http::response('', 202)]);
+
+        $user->delete();
+        app(RealtimeNotifier::class)->flush();
+
+        expect(broadcastTopics())->toBe([[topicFor('vendors')]])
+            ->and(VendorReview::count())->toBe(0);
+    });
+
     test('the ping carries no data', function () {
         Event::factory()->create(['name' => 'Secret Launch']);
         app(RealtimeNotifier::class)->flush();
