@@ -31,6 +31,8 @@ return [
     'gemini' => [
         'key' => env('GEMINI_API_KEY'),
         'model' => env('GEMINI_MODEL', 'gemini-3.5-flash'),
+        // A smaller model for the tasks that only read text. It answers faster and has its own quota.
+        'lite_model' => env('GEMINI_LITE_MODEL', 'gemini-3.5-flash-lite'),
         'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
         'timeout' => (int) env('GEMINI_TIMEOUT', 170),
         // How many Gemini calls may run at the same time on the whole server.

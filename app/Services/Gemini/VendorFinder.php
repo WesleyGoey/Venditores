@@ -44,11 +44,12 @@ class VendorFinder
         $result = $this->gemini->generateJson(
             parts: [['text' => $this->prompt($vendorNeed, $keywords, $pages)]],
             responseSchema: $this->schema(),
+            model: config('services.gemini.lite_model'),
             systemInstruction: 'You help event organizers pick vendors from web search results. Use only vendors, websites, contacts and prices that appear in the given results. Never invent any of them: use null when the results do not state it.',
         );
 
         $vendors = collect($result['vendors'] ?? [])
-            ->filter(fn(mixed $row): bool => is_array($row) && filled($row['name'] ?? null))
+            ->filter(fn (mixed $row): bool => is_array($row) && filled($row['name'] ?? null))
             ->map(function (array $row): array {
                 $price = $this->price($row['estimated_price'] ?? null);
 
@@ -72,7 +73,7 @@ class VendorFinder
 
         return [
             'vendors' => $vendors,
-            'sources' => collect($pages)->map(fn(array $page): array => ['title' => $page['title'], 'url' => $page['url']])->all(),
+            'sources' => collect($pages)->map(fn (array $page): array => ['title' => $page['title'], 'url' => $page['url']])->all(),
         ];
     }
 
@@ -92,7 +93,7 @@ class VendorFinder
         }
 
         $query = collect(['vendor', $vendorNeed->category, $keywords, $vendorNeed->event->location ?: 'Indonesia'])
-            ->filter(fn(?string $part): bool => filled($part))
+            ->filter(fn (?string $part): bool => filled($part))
             ->implode(' ');
 
         try {
@@ -101,8 +102,8 @@ class VendorFinder
                 ->connectTimeout(10)
                 ->timeout(30)
                 // Only connection drops are retried; Tavily's own error answers come back as they are.
-                ->retry(3, 500, fn(Throwable $exception): bool => $exception instanceof ConnectionException, throw: false)
-                ->post(rtrim(config('services.tavily.base_url'), '/') . '/search', [
+                ->retry(3, 500, fn (Throwable $exception): bool => $exception instanceof ConnectionException, throw: false)
+                ->post(rtrim(config('services.tavily.base_url'), '/').'/search', [
                     'query' => $query,
                     'search_depth' => 'basic',
                     'max_results' => self::SEARCH_RESULTS,
@@ -115,8 +116,8 @@ class VendorFinder
         }
 
         return collect($response->json('results', []))
-            ->filter(fn(mixed $page): bool => is_array($page) && $this->safeUrl($page['url'] ?? null) !== null)
-            ->map(fn(array $page): array => [
+            ->filter(fn (mixed $page): bool => is_array($page) && $this->safeUrl($page['url'] ?? null) !== null)
+            ->map(fn (array $page): array => [
                 'title' => mb_substr(trim((string) ($page['title'] ?? '')), 0, 255),
                 'url' => $this->safeUrl($page['url']),
                 'content' => mb_substr(trim((string) ($page['content'] ?? '')), 0, 1500),
@@ -135,7 +136,7 @@ class VendorFinder
         $extra = filled($keywords) ? "Extra keywords from the organizer: {$keywords}\n" : '';
         $max = self::MAX_RESULTS;
         $results = collect($pages)
-            ->map(fn(array $page, int $index): string => sprintf("[%d] %s\nURL: %s\n%s", $index + 1, $page['title'], $page['url'], $page['content']))
+            ->map(fn (array $page, int $index): string => sprintf("[%d] %s\nURL: %s\n%s", $index + 1, $page['title'], $page['url'], $page['content']))
             ->implode("\n\n");
 
         return <<<PROMPT

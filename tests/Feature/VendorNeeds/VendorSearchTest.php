@@ -36,7 +36,7 @@ test('it finds vendors from web search results without changing the need status'
             tavilyPage(),
             tavilyPage(url: 'javascript:alert(1)'),
         ])),
-        geminiEndpoint() => Http::response(geminiResponse(['vendors' => [
+        geminiLiteEndpoint() => Http::response(geminiResponse(['vendors' => [
             ['name' => 'Katering Sedap', 'summary' => 'Box lunch.', 'website' => 'https://sedap.example', 'contact' => '0812', 'estimated_price' => 9_000_000, 'price_unit' => 'box'],
             ['name' => 'Katering Bahaya', 'summary' => 'x', 'website' => 'javascript:alert(1)', 'contact' => null, 'estimated_price' => -5, 'price_unit' => 'box'],
         ]])),
@@ -57,13 +57,13 @@ test('it finds vendors from web search results without changing the need status'
 
     expect($need->refresh()->procurement_status)->toBe(ProcurementStatus::Drafting);
 
-    Http::assertSent(fn(Request $request) => str_contains($request->url(), TAVILY_SEARCH)
+    Http::assertSent(fn (Request $request) => str_contains($request->url(), TAVILY_SEARCH)
         && $request->hasHeader('Authorization', 'Bearer testing-tavily-key')
         && str_contains($request['query'], 'Catering')
         && str_contains($request['query'], 'halal')
         && str_contains($request['query'], 'Surabaya'));
 
-    Http::assertSent(fn(Request $request) => str_contains($request->url(), geminiEndpoint())
+    Http::assertSent(fn (Request $request) => str_contains($request->url(), geminiLiteEndpoint())
         && ! isset($request['tools'])
         && str_contains($request['contents'][0]['parts'][0]['text'], 'Katering Sedap, box lunch halal. WA 0812.'));
 });
@@ -72,7 +72,7 @@ test('it reports a readable error when the results hold no vendor', function () 
     $need = VendorNeed::factory()->create();
     Http::fake([
         TAVILY_SEARCH => Http::response(tavilyResponse([tavilyPage()])),
-        geminiEndpoint() => Http::response(geminiResponse(['vendors' => []])),
+        geminiLiteEndpoint() => Http::response(geminiResponse(['vendors' => []])),
     ]);
 
     $this->actingAs($need->event->user)
@@ -124,7 +124,7 @@ test('vendor search is limited to 10 requests per minute per user', function () 
     $need = VendorNeed::factory()->create();
     Http::fake([
         TAVILY_SEARCH => Http::response(tavilyResponse([tavilyPage()])),
-        geminiEndpoint() => Http::response(geminiResponse(['vendors' => [['name' => 'A']]])),
+        geminiLiteEndpoint() => Http::response(geminiResponse(['vendors' => [['name' => 'A']]])),
     ]);
 
     foreach (range(1, 10) as $attempt) {

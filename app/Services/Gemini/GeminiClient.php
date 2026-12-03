@@ -6,6 +6,7 @@ use App\Exceptions\GeminiException;
 use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Throwable;
@@ -24,11 +25,12 @@ class GeminiClient
      *
      * @param  list<array<string, mixed>>  $parts
      * @param  array<string, mixed>  $responseSchema
+     * @param  string|null  $model  Defaults to the main model. Pass the lite model for tasks that only read text.
      * @return array<string, mixed>
      *
      * @throws GeminiException
      */
-    public function generateJson(array $parts, array $responseSchema, ?string $systemInstruction = null): array
+    public function generateJson(array $parts, array $responseSchema, ?string $systemInstruction = null, ?string $model = null): array
     {
         $apiKey = config('services.gemini.key');
 
@@ -55,14 +57,20 @@ class GeminiClient
 
         $slot = $this->claimSlot();
 
+        $model ??= config('services.gemini.model');
+        $liteModel = config('services.gemini.lite_model');
+
         try {
-            $response = Http::withHeaders(['x-goog-api-key' => $apiKey])
-                ->acceptJson()
-                ->connectTimeout(10)
-                ->timeout(config('services.gemini.timeout'))
-                ->retry([2000, 5000], 0, fn (Throwable $exception): bool => $this->shouldRetry($exception))
-                ->post($this->endpoint(), $payload)
-                ->throw();
+            try {
+                $response = $this->send($apiKey, $model, $payload);
+            } catch (RequestException $exception) {
+                if ($exception->response->status() !== 503 || $model === $liteModel) {
+                    throw $exception;
+                }
+
+                // The main model is overloaded. The lite model has its own capacity and reads PDFs too.
+                $response = $this->send($apiKey, $liteModel, $payload);
+            }
         } catch (RequestException $exception) {
             throw GeminiException::requestFailed($exception->response->status(), $exception);
         } catch (ConnectionException $exception) {
@@ -111,12 +119,28 @@ class GeminiClient
         throw GeminiException::busy();
     }
 
-    private function endpoint(): string
+    /**
+     * @param  array<string, mixed>  $payload
+     *
+     * @throws RequestException|ConnectionException
+     */
+    private function send(string $apiKey, string $model, array $payload): Response
+    {
+        return Http::withHeaders(['x-goog-api-key' => $apiKey])
+            ->acceptJson()
+            ->connectTimeout(10)
+            ->timeout(config('services.gemini.timeout'))
+            ->retry([2000, 5000], 0, fn (Throwable $exception): bool => $this->shouldRetry($exception))
+            ->post($this->endpoint($model), $payload)
+            ->throw();
+    }
+
+    private function endpoint(string $model): string
     {
         return sprintf(
             '%s/models/%s:generateContent',
             rtrim(config('services.gemini.base_url'), '/'),
-            config('services.gemini.model'),
+            $model,
         );
     }
 

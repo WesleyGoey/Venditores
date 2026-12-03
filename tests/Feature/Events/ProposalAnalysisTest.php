@@ -87,6 +87,23 @@ test('it retries when gemini is overloaded', function () {
     expect($event->vendorNeeds()->count())->toBe(3);
 });
 
+test('it falls back to the lite model when the main model stays overloaded', function () {
+    Sleep::fake();
+    Storage::fake('local');
+    Storage::disk('local')->put('proposals/a.pdf', '%PDF');
+    $event = Event::factory()->withProposal('proposals/a.pdf')->create();
+    Http::fake([
+        geminiEndpoint() => Http::response(['error' => 'overloaded'], 503),
+        geminiLiteEndpoint() => Http::response(geminiResponse(analysisResult())),
+    ]);
+
+    $this->actingAs($event->user)->post(route('events.analysis.store', $event));
+
+    Http::assertSentCount(4);
+    Http::assertSent(fn (Request $request): bool => str_contains($request->url(), 'gemini-3.5-flash-lite'));
+    expect($event->vendorNeeds()->count())->toBe(3);
+});
+
 test('it shows an error and keeps the event unchanged when gemini fails', function () {
     Sleep::fake();
     Storage::fake('local');

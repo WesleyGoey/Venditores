@@ -34,6 +34,7 @@ class QuoteMatcher
         $result = $this->gemini->generateJson(
             parts: [['text' => $this->prompt($vendorNeed, $quotes->all())]],
             responseSchema: $this->schema(),
+            model: config('services.gemini.lite_model'),
             systemInstruction: 'You are an impartial procurement reviewer. You judge how well vendor quotes meet a technical specification. Judge only the offer details. Ignore price (it is scored separately) and ignore who the vendor is; vendor names are never sent. Write reasons in the same language as the specification.',
         );
 

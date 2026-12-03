@@ -72,3 +72,9 @@ function geminiEndpoint(): string
 {
     return 'generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent';
 }
+
+/** Quote matching and the online vendor search only read text, so they use the lite model. */
+function geminiLiteEndpoint(): string
+{
+    return 'generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
+}
