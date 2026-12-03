@@ -20,8 +20,9 @@ interface ShowEventProps {
 /** Need, budget share, status and offers share one grid so the column header lines up with every row. */
 const needGrid = 'lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_12rem_8rem]';
 
-/** Closing the event is the one green action, so it never reads like its undo (an outline button). */
+/** Closing the event is green and reopening it is red, so the two never read alike. */
 const completeButton = 'bg-emerald-600 text-white hover:bg-emerald-700 focus-visible:ring-emerald-600';
+const reopenButton = 'bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-600';
 
 export default function ShowEvent({ event, risk }: ShowEventProps) {
     const [analyzing, setAnalyzing] = useState(false);
@@ -83,7 +84,10 @@ export default function ShowEvent({ event, risk }: ShowEventProps) {
                     </Link>
                 </Button>
                 {isCompleted ? (
-                    <Button variant="outline" onClick={() => router.delete(route('events.completion.destroy', event.id), { preserveScroll: true })}>
+                    <Button
+                        className={reopenButton}
+                        onClick={() => router.delete(route('events.completion.destroy', event.id), { preserveScroll: true })}
+                    >
                         <RotateCcw />
                         Mark as not completed
                     </Button>

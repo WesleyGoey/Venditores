@@ -614,10 +614,19 @@ export default function Welcome() {
 
                 <div className="mx-auto max-w-6xl px-4 sm:px-6">
                     <header className="glass sticky top-4 z-20 mt-4 grid grid-cols-[1fr_auto] items-center rounded-full px-5 py-2.5 md:grid-cols-[1fr_auto_1fr]">
-                        <Link href={route('home')} className={`font-display flex items-center gap-2 rounded-full font-semibold ${focusRing}`}>
+                        {/* Already on the home page: the logo scrolls back to the top instead of reloading it. */}
+                        <a
+                            href={route('home')}
+                            onClick={(e) => {
+                                e.preventDefault();
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                                window.history.replaceState(null, '', route('home'));
+                            }}
+                            className={`font-display flex items-center gap-2 rounded-full font-semibold ${focusRing}`}
+                        >
                             <AppLogoIcon className="fill-primary size-5" />
                             Venditores
-                        </Link>
+                        </a>
                         <nav className="text-foreground/75 hidden items-center gap-1 text-sm font-medium md:flex">
                             {navLinks.map((link) => {
                                 const current = activeSection === link.href;
