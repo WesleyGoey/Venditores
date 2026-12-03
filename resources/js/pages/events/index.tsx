@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
 import { formatDate, formatPercentage, formatRupiah } from '@/lib/format';
+import { matchesSearch } from '@/lib/search';
 import { riskReason } from '@/lib/status-meta';
 import { type EventStatus, type RiskLevel } from '@/types';
 import { Head, Link } from '@inertiajs/react';
@@ -60,14 +61,8 @@ export default function EventsIndex({ events }: { events: EventListItem[] }) {
     const [sort, setSort] = useState<Sort>('date_asc');
 
     const shown = useMemo(() => {
-        const needle = query.trim().toLowerCase();
-
         return events
-            .filter(
-                (event) =>
-                    (status === 'all' || event.status === status) &&
-                    (needle === '' || event.name.toLowerCase().includes(needle) || event.location?.toLowerCase().includes(needle)),
-            )
+            .filter((event) => (status === 'all' || event.status === status) && matchesSearch(query, event.name, event.location))
             .sort(compare[sort]);
     }, [events, query, status, sort]);
 

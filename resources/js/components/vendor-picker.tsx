@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { formatDate, formatRupiah } from '@/lib/format';
+import { matchesSearch } from '@/lib/search';
 import { linkLabel } from '@/lib/social';
 import { cn } from '@/lib/utils';
 import { sortVendors, vendorSortOptions, type VendorSort } from '@/lib/vendor-sort';
@@ -51,12 +52,6 @@ function sortUsed(items: UsedVendor[], sort: UsedSort): UsedVendor[] {
     };
 
     return [...items].sort(compare[sort]);
-}
-
-function matchesQuery(query: string, ...fields: (string | null)[]): boolean {
-    const needle = query.trim().toLowerCase();
-
-    return needle === '' || fields.some((field) => field?.toLowerCase().includes(needle));
 }
 
 /** The server decides whether a vendor's category is the need's own or one that goes with it, Indonesian names included. */
@@ -124,11 +119,11 @@ export default function VendorPicker({ eventId, vendorNeedId, needCategory, rela
     const keep = (vendor: { matches_need?: boolean }) => isSame(vendor) === (filter === 'same');
 
     const shownRecommended = sortVendors(
-        recommended.filter((vendor) => keep(vendor) && matchesQuery(query, vendor.name, vendor.description, vendor.category)),
+        recommended.filter((vendor) => keep(vendor) && matchesSearch(query, vendor.name, vendor.description, vendor.category)),
         recommendedSort,
     );
     const shownUsed = sortUsed(
-        used.filter((vendor) => keep(vendor) && matchesQuery(query, vendor.name, vendor.category, vendor.event)),
+        used.filter((vendor) => keep(vendor) && matchesSearch(query, vendor.name, vendor.category, vendor.event)),
         usedOrder,
     );
     const total = tab === 'recommended' ? shownRecommended.length : shownUsed.length;

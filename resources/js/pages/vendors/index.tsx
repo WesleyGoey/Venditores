@@ -8,6 +8,7 @@ import VendorRejectDialog from '@/components/vendor-reject-dialog';
 import VendorReviewsDialog from '@/components/vendor-reviews-dialog';
 import AppLayout from '@/layouts/app-layout';
 import { formatUnitPrice } from '@/lib/format';
+import { matchesSearch } from '@/lib/search';
 import { linkLabel } from '@/lib/social';
 import { cn } from '@/lib/utils';
 import { sortVendors, vendorSortOptions, type VendorSort } from '@/lib/vendor-sort';
@@ -46,12 +47,6 @@ interface VendorsIndexProps {
     pendingVendors: PendingVendor[] | null;
 }
 
-function matches(query: string, ...fields: (string | null)[]): boolean {
-    const needle = query.trim().toLowerCase();
-
-    return needle === '' || fields.some((field) => field?.toLowerCase().includes(needle));
-}
-
 export default function VendorsIndex({ vendors, pendingVendors }: VendorsIndexProps) {
     const { auth, vendorCategories } = usePage<SharedData>().props;
     const isAdmin = auth.user.is_admin;
@@ -69,12 +64,15 @@ export default function VendorsIndex({ vendors, pendingVendors }: VendorsIndexPr
     const shownVendors = useMemo(
         () =>
             sortVendors(
-                vendors.filter((v) => (category === 'All' || v.category === category) && matches(query, v.name, v.category, v.description)),
+                vendors.filter((v) => (category === 'All' || v.category === category) && matchesSearch(query, v.name, v.category, v.description)),
                 sort,
             ),
         [vendors, query, category, sort],
     );
-    const shownPending = useMemo(() => (pendingVendors ?? []).filter((v) => matches(query, v.name, v.category, v.owner)), [pendingVendors, query]);
+    const shownPending = useMemo(
+        () => (pendingVendors ?? []).filter((v) => matchesSearch(query, v.name, v.category, v.owner)),
+        [pendingVendors, query],
+    );
 
     const approve = (vendor: PendingVendor) => {
         router.patch(route('vendors.status.update', vendor.id), { status: 'approved' }, { preserveScroll: true });

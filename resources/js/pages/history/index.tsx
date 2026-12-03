@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import VendorReviewsDialog, { type ReviewedVendor } from '@/components/vendor-reviews-dialog';
 import AppLayout from '@/layouts/app-layout';
 import { formatDate, formatRupiah } from '@/lib/format';
+import { matchesSearch } from '@/lib/search';
 import { type EventStatus, type ProcurementStatus } from '@/types';
 import { Head, Link } from '@inertiajs/react';
 import { ChevronDown, Pencil, Search } from 'lucide-react';
@@ -70,14 +71,9 @@ export default function HistoryIndex({ events, reviews }: { events: HistoryEvent
         };
 
         return events
-            .filter(
-                (event) =>
-                    needle === '' ||
-                    event.name.toLowerCase().includes(needle) ||
-                    event.vendors.some((vendor) => vendor.name.toLowerCase().includes(needle) || vendor.category.toLowerCase().includes(needle)),
-            )
+            .filter((event) => matchesSearch(query, event.name) || event.vendors.some((vendor) => matchesSearch(query, vendor.name, vendor.category)))
             .sort(compare[eventSort]);
-    }, [events, needle, eventSort]);
+    }, [events, query, eventSort]);
 
     const totalVendors = events.reduce((sum, event) => sum + event.vendors.length, 0);
 
