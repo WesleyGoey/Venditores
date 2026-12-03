@@ -77,7 +77,7 @@ Aplikasi web untuk panitia acara yang membantu mengatur pengadaan vendor dari aw
 ## 💡 Tentang Project
 
 
-Panitia mengunggah **proposal PDF**, lalu **Google Gemini** menyusun daftar kebutuhan vendor beserta anggarannya. Setelah itu panitia mencari vendor, membandingkan penawaran dengan skor AI, memilih vendor, dan memantau risiko tiap event. Setelah acara selesai, panitia memberi review untuk vendor yang dipakai. Vendor punya akun sendiri untuk menawarkan menunya, dan admin menyetujuinya sebelum panitia bisa melihatnya.
+Panitia mengunggah **proposal PDF**, lalu **Google Gemini** menyusun daftar kebutuhan vendor beserta anggarannya. Setelah itu panitia mencari vendor, membandingkan penawaran dengan skor AI, memilih vendor, dan memantau risiko tiap event. Setelah acara selesai, panitia memberi review untuk vendor yang dipakai. Vendor punya akun sendiri untuk menawarkan produk atau jasanya, dan admin menyetujuinya sebelum panitia bisa melihatnya.
 
 
 > 🌐 Website: **[venditores.fsd.my.id][Website-url]**
@@ -111,8 +111,8 @@ flowchart LR
 | 📅 | **Event** | Cukup pilih proposal PDF (maks. 10 MB). Kolom nama, tanggal, lokasi, anggaran, dan deskripsi langsung terisi dari isi proposal. Semua bisa diubah. Daftar event bisa dicari, difilter per status, dan diurutkan. Event ditandai **Completed** lewat tombol **Mark as completed**, dan bisa dibatalkan lewat **Mark as not completed**. |
 | 🤖 | **Analisis proposal** | Gemini membaca proposal lalu menulis ringkasan, skala acara, perkiraan peserta, dan kategori vendor beserta persentase anggaran. Persentase itu diubah menjadi Rupiah sehingga total alokasi selalu sama dengan anggaran event. |
 | 📋 | **Kebutuhan vendor** | Tambah, ubah, hapus, dan tandai sebagai vital. Panel anggaran menunjukkan total, yang sudah dialokasikan, dan sisanya. |
-| 🏪 | **Akun vendor** | Vendor mendaftar sendiri lalu mengisi menunya di **My menu**, masing-masing dengan harga per unit. Setiap menu baru atau yang diubah harus disetujui admin dulu. Kalau ditolak, vendor melihat catatan dari admin. |
-| ⭐ | **Vendor rekomendasi** | Menu vendor yang sudah disetujui admin, lengkap dengan rating. Di halaman kebutuhan vendor, panitia memfilter per kategori lalu klik **Add as quote** untuk langsung memasukkannya ke penawaran. |
+| 🏪 | **Akun vendor** | Vendor mendaftar sendiri lalu mengisi penawarannya di **My offerings**, masing-masing dengan harga per unit. Setiap penawaran baru atau yang diubah harus disetujui admin dulu. Kalau ditolak, vendor melihat catatan dari admin. |
+| ⭐ | **Vendor rekomendasi** | Penawaran vendor yang sudah disetujui admin, lengkap dengan rating. Di halaman kebutuhan vendor, panitia memfilter per kategori lalu klik **Add as quote** untuk langsung memasukkannya ke penawaran. |
 | 🕘 | **History** | Menu History menampilkan event yang sudah **Completed** beserta vendor yang dipilih dan harganya. Vendor yang pernah dipakai juga muncul di tab **History** saat memilih vendor, dan bisa langsung dijadikan penawaran. |
 | 💭 | **Review vendor** | Dari History, panitia memberi rating 1–5 dan komentar untuk vendor yang dipilih. Hanya vendor yang punya akun yang bisa direview. Lihat [Review vendor](#review-vendor). |
 | 🔎 | **Cari vendor online** | Tombol **"Find vendors online"** mencari halaman web lewat **Tavily**, lalu Gemini menyusun vendor dari hasil pencarian itu sesuai kategori dan lokasi event, lengkap dengan harga perkiraan, kontak, website, dan sumbernya. Hasilnya bisa dijadikan penawaran lewat **"Add as quote"**. |
@@ -167,8 +167,8 @@ Status selalu berubah otomatis mengikuti penawaran, dan ikut mundur kalau penawa
 | Peran | Bisa apa |
 |---|---|
 | **Panitia** | Event, anggaran, kebutuhan vendor, penawaran, History, melihat vendor rekomendasi, dan mereview vendor yang dipilih |
-| **Vendor** | Hanya halaman **My menu**: tambah, ubah, dan hapus menu sendiri, melihat status persetujuan dan catatan admin, serta membaca review untuk menunya |
-| **Admin** | Hanya menu **Vendors**: menyetujui atau menolak menu vendor (wajib memberi catatan kalau menolak) di tab **Waiting for approval**, mengubah dan menghapus vendor, serta melihat review. Admin tidak punya event atau penawaran, dan tidak bisa memberi review |
+| **Vendor** | Hanya halaman **My offerings**: tambah, ubah, dan hapus penawaran sendiri, melihat status persetujuan dan catatan admin, serta membaca review untuk penawarannya |
+| **Admin** | Hanya menu **Vendors**: menyetujui atau menolak penawaran vendor (wajib memberi catatan kalau menolak) di tab **Waiting for approval**, mengubah dan menghapus vendor, serta melihat review. Admin tidak punya event atau penawaran, dan tidak bisa memberi review |
 
 
 ### Review vendor
