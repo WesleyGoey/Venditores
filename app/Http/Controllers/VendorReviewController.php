@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Enums\EventStatus;
 use App\Enums\QuoteStatus;
-use App\Enums\VendorStatus;
 use App\Models\Quote;
 use App\Models\RecommendedVendor;
 use App\Models\User;
@@ -20,7 +19,7 @@ class VendorReviewController extends Controller
     public function store(Request $request, RecommendedVendor $vendor): RedirectResponse
     {
         abort_if($request->user()->is_admin || $request->user()->is_vendor, 403, 'Admins and vendors cannot review vendors.');
-        abort_unless($vendor->status === VendorStatus::Approved, 404);
+        abort_unless(RecommendedVendor::query()->approved()->whereKey($vendor->id)->exists(), 404);
 
         $data = $request->validate([
             'rating' => ['required', 'integer', 'between:1,5'],
@@ -57,20 +56,23 @@ class VendorReviewController extends Controller
             'comment' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        VendorReview::updateOrCreate(['quote_id' => $quote->id], [
-            'user_id' => $user->id,
-            'recommended_vendor_id' => $quote->recommended_vendor_id,
-            'vendor_name' => null,
-            'rating' => $data['rating'],
-            'comment' => $data['comment'] ?? null,
-        ]);
+        // Rating is shown per menu, so every menu in the order gets the same review.
+        foreach ($quote->menus as $menu) {
+            VendorReview::updateOrCreate(['quote_id' => $quote->id, 'recommended_vendor_id' => $menu->id], [
+                'user_id' => $user->id,
+                'vendor_name' => null,
+                'rating' => $data['rating'],
+                'comment' => $data['comment'] ?? null,
+            ]);
+        }
 
         return back()->with('success', 'Review saved.');
     }
 
     public function destroyForOrder(Request $request, Quote $quote): RedirectResponse
     {
-        VendorReview::query()->where('quote_id', $quote->id)->where('user_id', $request->user()->id)->first()?->delete();
+        // Deleted one by one so each fires its model event, which pings open browsers.
+        VendorReview::query()->where('quote_id', $quote->id)->where('user_id', $request->user()->id)->get()->each->delete();
 
         return back()->with('success', 'Review deleted.');
     }

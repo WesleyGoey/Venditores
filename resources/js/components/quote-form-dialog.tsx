@@ -11,8 +11,8 @@ import { useForm } from '@inertiajs/react';
 import { FormEventHandler, ReactNode, useState } from 'react';
 
 type QuoteFormData = {
-    /** The registered vendor the quote comes from. Only those quotes can be reviewed later. */
-    recommended_vendor_id: number | null;
+    /** The menus of a registered vendor the quote comes from. Only those quotes can be reviewed later. */
+    menu_ids: number[];
     vendor_name: string;
     vendor_contact: string;
     price: string;
@@ -41,7 +41,7 @@ export default function QuoteFormDialog({ eventId, vendorNeedId, quote, defaults
     const [quantity, setQuantity] = useState('');
 
     const { data, setData, post, patch, processing, errors, reset, clearErrors, transform } = useForm<QuoteFormData>({
-        recommended_vendor_id: isEditing ? null : (defaults?.recommended_vendor_id ?? null),
+        menu_ids: isEditing ? [] : (defaults?.menu_ids ?? []),
         vendor_name: quote?.vendor_name ?? defaults?.vendor_name ?? '',
         vendor_contact: quote?.vendor_contact ?? defaults?.vendor_contact ?? '',
         price: quote ? String(quote.price) : (defaults?.price ?? ''),

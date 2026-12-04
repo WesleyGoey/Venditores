@@ -4,14 +4,16 @@ import { RatingSummary } from '@/components/star-rating';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import VendorMenuDialog from '@/components/vendor-menu-dialog';
 import { formatDate, formatRupiah } from '@/lib/format';
 import { matchesSearch } from '@/lib/search';
 import { linkLabel } from '@/lib/social';
 import { cn } from '@/lib/utils';
+import { groupMenus } from '@/lib/vendor-groups';
 import { sortVendors, vendorSortOptions, type VendorSort } from '@/lib/vendor-sort';
 import { type RecommendedVendor, type UsedVendor } from '@/types';
 import { Link } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight, ExternalLink, Plus, Search, SearchX } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ExternalLink, ListChecks, Plus, Search, SearchX } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 interface VendorPickerProps {
@@ -58,8 +60,6 @@ function sortUsed(items: UsedVendor[], sort: UsedSort): UsedVendor[] {
 const isSame = (vendor: { matches_need?: boolean }): boolean => vendor.matches_need === true;
 
 interface VendorCardProps {
-    eventId: number;
-    vendorNeedId: number;
     name: string;
     owner?: string | null;
     category: string;
@@ -68,11 +68,11 @@ interface VendorCardProps {
     priceLabel: string;
     price: number | null;
     links: ReactNode;
-    defaults: { recommended_vendor_id: number | null; vendor_name: string; vendor_contact: string; price: string; notes: string };
+    action: ReactNode;
 }
 
 /** One vendor as a card: who, what they offer, price, and one clear action. */
-function VendorCard({ eventId, vendorNeedId, name, owner, category, rating, text, priceLabel, price, links, defaults }: VendorCardProps) {
+function VendorCard({ name, owner, category, rating, text, priceLabel, price, links, action }: VendorCardProps) {
     return (
         <li className="flex flex-col gap-3 rounded-xl border border-black/10 bg-white/60 p-4 shadow-sm transition-shadow hover:shadow-md dark:border-white/15 dark:bg-white/5">
             <div className="flex items-start justify-between gap-3">
@@ -91,17 +91,7 @@ function VendorCard({ eventId, vendorNeedId, name, owner, category, rating, text
                     <p className="text-muted-foreground text-xs">{priceLabel}</p>
                     <p className="font-semibold tabular-nums">{price !== null ? formatRupiah(price) : 'No price yet'}</p>
                 </div>
-                <QuoteFormDialog
-                    eventId={eventId}
-                    vendorNeedId={vendorNeedId}
-                    defaults={defaults}
-                    trigger={
-                        <Button size="sm" className="shrink-0">
-                            <Plus className="size-4" />
-                            Add as quote
-                        </Button>
-                    }
-                />
+                {action}
             </div>
 
             {links}
@@ -119,9 +109,14 @@ export default function VendorPicker({ eventId, vendorNeedId, needCategory, rela
     const [usedOrder, setUsedOrder] = useState<UsedSort>('recent');
 
     const keep = (vendor: { matches_need?: boolean }) => isSame(vendor) === (filter === 'same');
+    const vendors = groupMenus(recommended);
 
     const shownRecommended = sortVendors(
-        recommended.filter((vendor) => keep(vendor) && matchesSearch(query, vendor.name, vendor.owner, vendor.description, vendor.category)),
+        vendors.filter(
+            (vendor) =>
+                keep(vendor) &&
+                (matchesSearch(query, vendor.name) || vendor.menus.some((menu) => matchesSearch(query, menu.name, menu.description, menu.category))),
+        ),
         recommendedSort,
     );
     const shownUsed = sortUsed(
@@ -134,7 +129,7 @@ export default function VendorPicker({ eventId, vendorNeedId, needCategory, rela
     const slice = <T,>(items: T[]) => items.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
 
     const count = (items: { matches_need?: boolean }[], want: Filter) => items.filter((item) => isSame(item) === (want === 'same')).length;
-    const tabItems = tab === 'recommended' ? recommended : used;
+    const tabItems = tab === 'recommended' ? vendors : used;
 
     const change = (next: () => void) => {
         next();
@@ -156,7 +151,7 @@ export default function VendorPicker({ eventId, vendorNeedId, needCategory, rela
                 >
                     {(
                         [
-                            ['recommended', 'Recommended', recommended.length],
+                            ['recommended', 'Recommended', vendors.length],
                             ['history', 'History', used.length],
                         ] as const
                     ).map(([value, label, n]) => (
@@ -233,77 +228,87 @@ export default function VendorPicker({ eventId, vendorNeedId, needCategory, rela
                                     ? 'Nothing matches your search.'
                                     : 'No recommended vendors here yet. Try the Other filter.'
                                 : query
-                                    ? 'Nothing matches your search.'
-                                    : 'No vendors used before. Vendors you choose in an event show up here.'}
+                                  ? 'Nothing matches your search.'
+                                  : 'No vendors used before. Vendors you choose in an event show up here.'}
                         </p>
                     </div>
                 ) : (
                     <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         {tab === 'recommended'
                             ? slice(shownRecommended).map((vendor) => (
-                                <VendorCard
-                                    key={vendor.id}
-                                    eventId={eventId}
-                                    vendorNeedId={vendorNeedId}
-                                    name={vendor.name}
-                                    owner={vendor.owner}
-                                    category={vendor.category}
-                                    rating={<RatingSummary rating={vendor.rating} count={vendor.reviews_count} />}
-                                    text={vendor.description}
-                                    priceLabel={vendor.unit ? `Per ${vendor.unit}` : 'Estimate'}
-                                    price={vendor.price_estimate}
-                                    links={
-                                        (vendor.contact || vendor.website) && (
-                                            <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                                                {vendor.contact && <span>{vendor.contact}</span>}
-                                                {vendor.website && (
-                                                    <a
-                                                        href={vendor.website}
-                                                        target="_blank"
-                                                        rel="noreferrer noopener"
-                                                        className="text-primary inline-flex items-center gap-1 hover:underline"
-                                                    >
-                                                        <ExternalLink className="size-3" />
-                                                        {linkLabel(vendor.website)}
-                                                    </a>
-                                                )}
-                                            </div>
-                                        )
-                                    }
-                                    defaults={{
-                                        recommended_vendor_id: vendor.id,
-                                        vendor_name: vendor.name,
-                                        vendor_contact: [vendor.contact, vendor.website].filter(Boolean).join(' · '),
-                                        price: vendor.price_estimate !== null ? String(vendor.price_estimate) : '',
-                                        notes: vendor.description ?? '',
-                                        ...(vendor.unit && vendor.price_estimate !== null
-                                            ? { unit_price: String(vendor.price_estimate), unit: vendor.unit }
-                                            : {}),
-                                    }}
-                                />
-                            ))
+                                  <VendorCard
+                                      key={vendor.key}
+                                      name={vendor.name}
+                                      category={vendor.categories.join(', ')}
+                                      rating={<RatingSummary rating={vendor.rating} count={vendor.reviews_count} />}
+                                      text={`${vendor.menus.length} ${vendor.menus.length === 1 ? 'menu' : 'menus'}: ${vendor.menus.map((menu) => menu.name).join(', ')}`}
+                                      priceLabel="From"
+                                      price={vendor.price_estimate}
+                                      links={
+                                          (vendor.contact || vendor.website) && (
+                                              <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                                                  {vendor.contact && <span>{vendor.contact}</span>}
+                                                  {vendor.website && (
+                                                      <a
+                                                          href={vendor.website}
+                                                          target="_blank"
+                                                          rel="noreferrer noopener"
+                                                          className="text-primary inline-flex items-center gap-1 hover:underline"
+                                                      >
+                                                          <ExternalLink className="size-3" />
+                                                          {linkLabel(vendor.website)}
+                                                      </a>
+                                                  )}
+                                              </div>
+                                          )
+                                      }
+                                      action={
+                                          <VendorMenuDialog
+                                              eventId={eventId}
+                                              vendorNeedId={vendorNeedId}
+                                              vendor={vendor}
+                                              trigger={
+                                                  <Button size="sm" className="shrink-0">
+                                                      <ListChecks className="size-4" />
+                                                      Check menus
+                                                  </Button>
+                                              }
+                                          />
+                                      }
+                                  />
+                              ))
                             : slice(shownUsed).map((vendor) => (
-                                <VendorCard
-                                    key={`${vendor.name}-${vendor.category}`}
-                                    eventId={eventId}
-                                    vendorNeedId={vendorNeedId}
-                                    name={vendor.name}
-                                    owner={vendor.owner}
-                                    category={vendor.category}
-                                    rating={<RatingSummary rating={vendor.rating} count={vendor.reviews_count} />}
-                                    text={`Used for ${vendor.event} (${formatDate(vendor.event_date)})`}
-                                    priceLabel="Previous price"
-                                    price={vendor.price}
-                                    links={vendor.contact && <p className="text-muted-foreground text-xs">{vendor.contact}</p>}
-                                    defaults={{
-                                        recommended_vendor_id: vendor.recommended_vendor_id,
-                                        vendor_name: vendor.name,
-                                        vendor_contact: vendor.contact ?? '',
-                                        price: String(vendor.price),
-                                        notes: vendor.notes ?? '',
-                                    }}
-                                />
-                            ))}
+                                  <VendorCard
+                                      key={`${vendor.name}-${vendor.category}`}
+                                      name={vendor.name}
+                                      owner={vendor.owner}
+                                      category={vendor.category}
+                                      rating={<RatingSummary rating={vendor.rating} count={vendor.reviews_count} />}
+                                      text={`Used for ${vendor.event} (${formatDate(vendor.event_date)})`}
+                                      priceLabel="Previous price"
+                                      price={vendor.price}
+                                      links={vendor.contact && <p className="text-muted-foreground text-xs">{vendor.contact}</p>}
+                                      action={
+                                          <QuoteFormDialog
+                                              eventId={eventId}
+                                              vendorNeedId={vendorNeedId}
+                                              defaults={{
+                                                  menu_ids: vendor.menu_ids,
+                                                  vendor_name: vendor.name,
+                                                  vendor_contact: vendor.contact ?? '',
+                                                  price: String(vendor.price),
+                                                  notes: vendor.notes ?? '',
+                                              }}
+                                              trigger={
+                                                  <Button size="sm" className="shrink-0">
+                                                      <Plus className="size-4" />
+                                                      Add as quote
+                                                  </Button>
+                                              }
+                                          />
+                                      }
+                                  />
+                              ))}
                     </ul>
                 )}
 

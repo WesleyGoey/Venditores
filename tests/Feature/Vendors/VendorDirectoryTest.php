@@ -174,7 +174,7 @@ describe('picking a vendor on a vendor need', function () {
         $listed = RecommendedVendor::factory()->create(['user_id' => $company->id, 'name' => 'Nasi Uduk']);
         RecommendedVendor::factory()->create(['name' => 'Added By Admin']);
         $oldNeed = VendorNeed::factory()->for(Event::factory()->for($user)->create())->create();
-        Quote::factory()->for($oldNeed)->create(['vendor_name' => 'Nasi Uduk', 'recommended_vendor_id' => $listed->id, 'status' => QuoteStatus::Accepted]);
+        Quote::factory()->for($oldNeed)->create(['vendor_name' => 'Nasi Uduk', 'status' => QuoteStatus::Accepted])->menus()->attach($listed);
         $thisNeed = VendorNeed::factory()->for(Event::factory()->for($user)->create())->create();
 
         $this->actingAs($user)

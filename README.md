@@ -111,8 +111,8 @@ flowchart LR
 | 📅 | **Event** | Cukup pilih proposal PDF (maks. 10 MB). Kolom nama, tanggal, lokasi, anggaran, dan deskripsi langsung terisi dari isi proposal. Semua bisa diubah. Daftar event bisa dicari, difilter per status, dan diurutkan. Event ditandai **Completed** lewat tombol **Mark as completed**, dan bisa dibatalkan lewat **Mark as not completed**. |
 | 🤖 | **Analisis proposal** | Gemini membaca proposal lalu menulis ringkasan, skala acara, perkiraan peserta, dan kategori vendor beserta persentase anggaran. Persentase itu diubah menjadi Rupiah sehingga total alokasi selalu sama dengan anggaran event. |
 | 📋 | **Kebutuhan vendor** | Tambah, ubah, hapus, dan tandai sebagai vital. Panel anggaran menunjukkan total, yang sudah dialokasikan, dan sisanya. |
-| 🏪 | **Akun vendor** | Vendor mendaftar sendiri lalu mengisi penawarannya di **My offerings**, masing-masing dengan harga per unit. Setiap penawaran baru atau yang diubah harus disetujui admin dulu. Kalau ditolak, vendor melihat catatan dari admin. |
-| ⭐ | **Vendor rekomendasi** | Penawaran vendor yang sudah disetujui admin, lengkap dengan rating. Di halaman kebutuhan vendor, panitia memfilter per kategori lalu klik **Add as quote** untuk langsung memasukkannya ke penawaran. |
+| 🏪 | **Akun vendor** | Vendor mendaftar sendiri lalu mengisi menunya di **My menus**, masing-masing dengan harga per unit. Menu bisa diketik satu per satu, atau lewat **Upload menu (AI)**: vendor mengunggah PDF atau foto daftar menu, Gemini membaca setiap item beserta harganya, lalu vendor memeriksa dan menyimpannya. Akun vendor baru masuk ke **Waiting for approval** dan harus disetujui admin sekali. Setelah disetujui, menu baru atau yang diubah langsung terlihat panitia. Kalau ditolak, vendor melihat catatan dari admin, dan akunnya kembali ke antrean saat vendor menyimpan menu lagi. |
+| ⭐ | **Vendor rekomendasi** | Vendor yang sudah disetujui admin, ditampilkan per vendor beserta menunya. Rating tetap per menu. Di halaman kebutuhan vendor, panitia klik **Check menus**, mencentang beberapa menu sekaligus dan mengisi jumlahnya, lalu klik **Add as quote**. Semua menu itu masuk sebagai satu penawaran dengan harga total (harga per unit × jumlah). |
 | 🕘 | **History** | Menu History menampilkan event yang sudah **Completed** beserta vendor yang dipilih dan harganya. Vendor yang pernah dipakai juga muncul di tab **History** saat memilih vendor, dan bisa langsung dijadikan penawaran. |
 | 💭 | **Review vendor** | Dari History, panitia memberi rating 1–5 dan komentar untuk vendor yang dipilih. Hanya vendor yang punya akun yang bisa direview. Lihat [Review vendor](#review-vendor). |
 | 🔎 | **Cari vendor online** | Tombol **"Find vendors online"** mencari halaman web lewat **Tavily**, lalu Gemini menyusun vendor dari hasil pencarian itu sesuai kategori dan lokasi event, lengkap dengan harga perkiraan, kontak, website, dan sumbernya. Hasilnya bisa dijadikan penawaran lewat **"Add as quote"**. |
@@ -167,15 +167,16 @@ Status selalu berubah otomatis mengikuti penawaran, dan ikut mundur kalau penawa
 | Peran | Bisa apa |
 |---|---|
 | **Panitia** | Event, anggaran, kebutuhan vendor, penawaran, History, melihat vendor rekomendasi, dan mereview vendor yang dipilih |
-| **Vendor** | Hanya halaman **My offerings**: tambah, ubah, dan hapus penawaran sendiri, melihat status persetujuan dan catatan admin, serta membaca review untuk penawarannya |
-| **Admin** | Hanya menu **Vendors**: menyetujui atau menolak penawaran vendor (wajib memberi catatan kalau menolak) di tab **Waiting for approval**, mengubah dan menghapus vendor, serta melihat review. Admin tidak punya event atau penawaran, dan tidak bisa memberi review |
+| **Vendor** | Hanya halaman **My menus**: tambah (manual atau upload dengan AI), ubah, dan hapus menu sendiri, melihat status persetujuan akun dan catatan admin, serta membaca review untuk setiap menunya |
+| **Admin** | Hanya menu **Vendors**: di tab **Waiting for approval**, melihat akun vendor baru beserta menunya lalu menyetujui atau menolaknya (wajib memberi catatan kalau menolak). Di tab **Recommended**, melihat vendor yang sudah disetujui beserta menunya, mengubah dan menghapus menu, serta melihat review. Admin tidak punya event atau penawaran, dan tidak bisa memberi review |
 
 
 ### Review vendor
 
 
 - Review ditulis dari **History**, untuk vendor yang dipilih (**Chosen**) di event yang sudah **Completed**. Satu pesanan satu review, dan bisa diubah.
-- **Hanya vendor yang punya akun yang bisa direview**, yaitu penawaran yang dibuat lewat **Add as quote** dari vendor rekomendasi (atau dari tab History untuk vendor itu).
+- **Hanya vendor yang punya akun yang bisa direview**, yaitu penawaran yang dibuat lewat **Check menus → Add as quote** dari vendor rekomendasi (atau dari tab History untuk vendor itu).
+- Kalau satu pesanan berisi beberapa menu, review pesanan itu ikut tercatat di setiap menunya, karena rating ditampilkan per menu.
 - Vendor yang diketik manual atau dari **Find vendors online** tidak bisa direview, walaupun namanya sama dengan vendor terdaftar. Nama seperti "Bebek Purnama" bisa dipakai banyak usaha yang berbeda, jadi review hanya boleh masuk ke akun yang jelas pemiliknya.
 - Kalau nama vendor di penawaran diubah, tautan ke akun vendor dilepas.
 

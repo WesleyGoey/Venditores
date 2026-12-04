@@ -6,14 +6,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { useForm } from '@inertiajs/react';
 import { FormEventHandler, useState } from 'react';
 
-/** Admin only: turn a vendor down with a reason the vendor account can read and act on. */
+/** Admin only: turn a vendor account down with a reason the vendor can read and act on. */
 export default function VendorRejectDialog({ vendorId, vendorName }: { vendorId: number; vendorName: string }) {
     const [open, setOpen] = useState(false);
     const { data, setData, patch, processing, errors, reset, clearErrors } = useForm({ status: 'rejected', admin_note: '' });
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
-        patch(route('vendors.status.update', vendorId), {
+        patch(route('vendor-accounts.status.update', vendorId), {
             preserveScroll: true,
             onSuccess: () => {
                 setOpen(false);
@@ -38,7 +38,7 @@ export default function VendorRejectDialog({ vendorId, vendorName }: { vendorId:
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>Reject {vendorName}</DialogTitle>
-                    <DialogDescription>The vendor account sees your note next to the vendor, and can fix it and send it again.</DialogDescription>
+                    <DialogDescription>The vendor sees your note on its menu page. Once it changes its menus, it comes back here.</DialogDescription>
                 </DialogHeader>
                 <form onSubmit={submit} className="space-y-4">
                     <div className="grid gap-2">

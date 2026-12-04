@@ -109,6 +109,8 @@ export interface RecommendedVendor {
     unit: string | null;
     /** The vendor account behind it, or null when the admin added it. */
     owner?: string | null;
+    /** Groups the menus of one vendor account. */
+    owner_id?: number | null;
     rating: number | null;
     reviews_count: number;
     /** Only sent on a vendor need page: the category fits that need. */
@@ -124,8 +126,8 @@ export interface VendorReview {
 }
 
 export interface UsedVendor {
-    /** Set when the vendor has an account; a new quote from it stays linked, so it can be reviewed. */
-    recommended_vendor_id: number | null;
+    /** The menus ordered, when the vendor has an account; a new quote from them stays linked, so it can be reviewed. */
+    menu_ids: number[];
     name: string;
     contact: string | null;
     price: number;

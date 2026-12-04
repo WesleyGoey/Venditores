@@ -11,8 +11,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * A vendor the admin recommends to every user. Vendor accounts list their own vendors here too,
- * and users only see them after the admin approves.
+ * One menu (offering) of a vendor. Vendor accounts list their menus here, and users see them once the admin
+ * approves the account. Rows without an owner were added by the admin before vendor accounts existed.
  */
 class RecommendedVendor extends Model
 {
@@ -46,11 +46,14 @@ class RecommendedVendor extends Model
     }
 
     /**
-     * What users may see and review. Pending and rejected vendors stay between the owner and the admin.
+     * What users may see and review: approved menus of an approved vendor account, or of no account (added by the admin).
      */
     public function scopeApproved(Builder $query): void
     {
-        $query->where('status', VendorStatus::Approved->value);
+        $query->where('status', VendorStatus::Approved->value)
+            ->where(fn (Builder $owned) => $owned
+                ->whereNull('user_id')
+                ->orWhereHas('owner', fn (Builder $owner) => $owner->where('vendor_status', VendorStatus::Approved->value)));
     }
 
     public function reviews(): HasMany

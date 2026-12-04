@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Enums\VendorStatus;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\SupabaseAuth;
@@ -51,7 +52,8 @@ class RegisteredUserController extends Controller
             'password' => Str::random(40),
         ]);
 
-        $user->forceFill(['supabase_id' => $supabaseId, 'is_vendor' => $isVendor])->save();
+        // A vendor account waits for the admin before committees see its menus.
+        $user->forceFill(['supabase_id' => $supabaseId, 'is_vendor' => $isVendor, 'vendor_status' => $isVendor ? VendorStatus::Pending : null])->save();
 
         Auth::login($user);
 

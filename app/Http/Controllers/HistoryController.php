@@ -23,7 +23,7 @@ class HistoryController extends Controller
         $events = $user->events()
             ->where('status', EventStatus::Completed->value)
             ->with(['vendorNeeds' => fn ($needs) => $needs
-                ->with(['quotes' => fn ($quotes) => $quotes->where('status', QuoteStatus::Accepted->value)])
+                ->with(['quotes' => fn ($quotes) => $quotes->where('status', QuoteStatus::Accepted->value)->with('menus:id')])
                 ->orderBy('category')])
             ->orderByDesc('event_date')
             ->get();

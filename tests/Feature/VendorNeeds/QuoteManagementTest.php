@@ -186,35 +186,50 @@ test('a quote added as accepted becomes the only chosen quote of the need', func
         ->and($need->quotes()->where('status', QuoteStatus::Accepted->value)->count())->toBe(1);
 });
 
-test('a quote added from a registered vendor stays linked to it, and renaming it drops the link', function () {
+test('a quote added from several menus of a registered vendor stays linked to them, and renaming it drops the link', function () {
     $need = VendorNeed::factory()->create();
-    $vendor = RecommendedVendor::factory()->create(['name' => 'Dapur Nusantara']);
+    $owner = User::factory()->vendor()->create(['company_name' => 'Dapur Nusantara']);
+    $menus = RecommendedVendor::factory()->count(2)->create(['user_id' => $owner->id]);
 
     $this->actingAs($need->event->user)
         ->post(route('events.vendor-needs.quotes.store', [$need->event, $need]), [
-            'recommended_vendor_id' => $vendor->id,
+            'menu_ids' => $menus->modelKeys(),
             'vendor_name' => 'Dapur Nusantara',
             'price' => 5_000_000,
         ])
         ->assertSessionHasNoErrors();
 
     $quote = $need->quotes()->sole();
-    expect($quote->recommended_vendor_id)->toBe($vendor->id);
+    expect($quote->menus->modelKeys())->toEqualCanonicalizing($menus->modelKeys());
 
     $this->actingAs($need->event->user)
         ->patch(route('events.vendor-needs.quotes.update', [$need->event, $need, $quote]), ['vendor_name' => 'Dapur Lain']);
 
-    expect($quote->refresh()->recommended_vendor_id)->toBeNull();
+    expect($quote->refresh()->menus)->toBeEmpty();
 });
 
-test('a quote cannot link to a vendor the admin has not approved', function () {
+test('a quote cannot link to menus of a vendor the admin has not approved', function () {
     $need = VendorNeed::factory()->create();
 
     $this->actingAs($need->event->user)
         ->post(route('events.vendor-needs.quotes.store', [$need->event, $need]), [
-            'recommended_vendor_id' => RecommendedVendor::factory()->pending()->create()->id,
+            'menu_ids' => [RecommendedVendor::factory()->pending()->create()->id],
             'vendor_name' => 'Pending Hall',
             'price' => 1_000_000,
         ])
-        ->assertSessionHasErrors('recommended_vendor_id');
+        ->assertSessionHasErrors('menu_ids');
+});
+
+test('a quote cannot mix menus of two vendors', function () {
+    $need = VendorNeed::factory()->create();
+    $first = RecommendedVendor::factory()->create(['user_id' => User::factory()->vendor()]);
+    $second = RecommendedVendor::factory()->create(['user_id' => User::factory()->vendor()]);
+
+    $this->actingAs($need->event->user)
+        ->post(route('events.vendor-needs.quotes.store', [$need->event, $need]), [
+            'menu_ids' => [$first->id, $second->id],
+            'vendor_name' => 'Mixed',
+            'price' => 1_000_000,
+        ])
+        ->assertSessionHasErrors('menu_ids');
 });

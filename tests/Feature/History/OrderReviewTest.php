@@ -14,11 +14,13 @@ $order = function (User $user, string $vendorName = 'Dapur Nusantara', EventStat
     $event = Event::factory()->for($user)->create(['status' => $status]);
     $vendor = $byHand ? null : (RecommendedVendor::query()->where('name', $vendorName)->first() ?? RecommendedVendor::factory()->create(['name' => $vendorName]));
 
-    return Quote::factory()->accepted()->create([
+    $quote = Quote::factory()->accepted()->create([
         'vendor_need_id' => VendorNeed::factory()->create(['event_id' => $event->id])->id,
-        'recommended_vendor_id' => $vendor?->id,
         'vendor_name' => $vendorName,
     ]);
+    $quote->menus()->sync($vendor ? [$vendor->id] : []);
+
+    return $quote;
 };
 
 test('a user reviews an order once and saving again edits that review', function () use ($order) {
@@ -31,7 +33,28 @@ test('a user reviews an order once and saving again edits that review', function
     expect(VendorReview::where('quote_id', $quote->id)->sole())
         ->rating->toBe(5)
         ->comment->toBe('On time after all')
-        ->recommended_vendor_id->toBe($quote->recommended_vendor_id);
+        ->recommended_vendor_id->toBe($quote->menus->sole()->id);
+});
+
+test('an order of several menus rates every menu in it, and counts once for the vendor', function () {
+    $user = User::factory()->create();
+    $owner = User::factory()->vendor()->create(['company_name' => 'Dapur Nusantara']);
+    [$rice, $tea] = RecommendedVendor::factory()->count(2)->create(['user_id' => $owner->id]);
+    $event = Event::factory()->for($user)->create(['status' => EventStatus::Completed]);
+    $quote = Quote::factory()->accepted()->create([
+        'vendor_need_id' => VendorNeed::factory()->create(['event_id' => $event->id])->id,
+        'vendor_name' => 'Dapur Nusantara',
+    ]);
+    $quote->menus()->sync([$rice->id, $tea->id]);
+
+    $this->actingAs($user)->put(route('quotes.review.store', $quote), ['rating' => 4])->assertSessionHasNoErrors();
+
+    expect($rice->reviews()->sole()->rating)->toBe(4)
+        ->and($tea->reviews()->sole()->rating)->toBe(4)
+        ->and(VendorReview::summariesFor(['Dapur Nusantara'])['dapur nusantara']['reviews_count'])->toBe(1);
+
+    $this->actingAs($user)->delete(route('quotes.review.destroy', $quote));
+    expect(VendorReview::count())->toBe(0);
 });
 
 test('ordering the same vendor for another event allows another review', function () use ($order) {
@@ -51,7 +74,7 @@ test('an order of a registered vendor counts toward that vendor', function () us
 
     $this->actingAs($user)->put(route('quotes.review.store', $quote), ['rating' => 4]);
 
-    expect($quote->recommendedVendor->reviews()->sole())->rating->toBe(4)->vendor_name->toBeNull();
+    expect($quote->menus->sole()->reviews()->sole())->rating->toBe(4)->vendor_name->toBeNull();
 });
 
 test('a vendor typed by hand cannot be reviewed, even when a registered vendor has the same name', function () use ($order) {

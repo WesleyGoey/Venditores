@@ -6,6 +6,7 @@ use App\Models\RecommendedVendor;
 use App\Models\User;
 use App\Models\VendorNeed;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -92,7 +93,23 @@ describe('signing up', function () {
 });
 
 describe('listing a vendor', function () use ($listing) {
-    test('a vendor account lists a vendor that waits for the admin', function () use ($listing) {
+    test('a new vendor account waits for the admin', function () {
+        Http::preventStrayRequests();
+        Http::fake(['supabase.test/auth/v1/signup*' => Http::response(['id' => '7f0c3a4e-1111-4b2c-9d3e-5f6a7b8c9d0e'])]);
+
+        $this->post('/register', [
+            'company_name' => 'Dapur Nusantara',
+            'name' => 'Sari Wulandari',
+            'email' => 'dapur@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+            'account_type' => 'vendor',
+        ]);
+
+        expect(User::where('email', 'dapur@example.com')->sole()->vendor_status)->toBe(VendorStatus::Pending);
+    });
+
+    test('a menu of an approved vendor shows to users right away', function () use ($listing) {
         $owner = User::factory()->vendor()->create();
 
         $this->actingAs($owner)
@@ -101,15 +118,63 @@ describe('listing a vendor', function () use ($listing) {
 
         $vendor = RecommendedVendor::sole();
         expect($vendor->user_id)->toBe($owner->id)
-            ->and($vendor->status)->toBe(VendorStatus::Pending)
             ->and($vendor->unit)->toBe('box');
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('vendors.index'))
+            ->assertInertia(fn (Assert $page) => $page->has('vendors', 1));
     });
 
-    test('the status cannot be chosen by the vendor account', function () use ($listing) {
-        $this->actingAs(User::factory()->vendor()->create())
+    test('menus of a vendor that is not approved stay hidden from users', function () use ($listing) {
+        $this->actingAs(User::factory()->pendingVendor()->create())
             ->post(route('my-vendors.store'), [...$listing(), 'status' => 'approved', 'user_id' => 999]);
 
-        expect(RecommendedVendor::sole()->status)->toBe(VendorStatus::Pending);
+        expect(RecommendedVendor::sole()->owner->vendor_status)->toBe(VendorStatus::Pending);
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('vendors.index'))
+            ->assertInertia(fn (Assert $page) => $page->has('vendors', 0));
+    });
+
+    test('a vendor saves several menus at once', function () use ($listing) {
+        $owner = User::factory()->vendor()->create();
+
+        $this->actingAs($owner)
+            ->post(route('my-vendors.store-many'), ['menus' => [$listing(), $listing(['name' => 'Es Teh', 'price_estimate' => 5_000, 'unit' => 'cup'])]])
+            ->assertSessionHasNoErrors();
+
+        expect($owner->ownedVendors()->pluck('name')->sort()->values()->all())->toBe(['Dapur Nusantara', 'Es Teh']);
+
+        $this->actingAs($owner)
+            ->post(route('my-vendors.store-many'), ['menus' => [$listing(['category' => 'Not A Category'])]])
+            ->assertSessionHasErrors('menus.0.category');
+    });
+
+    test('a vendor reads a menu file with AI, and nothing is saved until the vendor checks it', function () {
+        config(['services.gemini.key' => 'test-key']);
+        Http::fake(['*generativelanguage.googleapis.com/*' => Http::response(['candidates' => [['content' => ['parts' => [['text' => json_encode(['menus' => [
+            ['name' => 'Nasi Box Ayam', 'category' => 'Catering', 'description' => null, 'price' => 25000, 'unit' => null],
+            ['name' => '  ', 'category' => 'Catering', 'description' => null, 'price' => null, 'unit' => null],
+        ]])]]]]]])]);
+
+        $this->actingAs(User::factory()->vendor()->create())
+            ->postJson(route('my-vendors.extract'), ['menu' => UploadedFile::fake()->create('menu.pdf', 100, 'application/pdf')])
+            ->assertOk()
+            ->assertExactJson(['menus' => [
+                ['name' => 'Nasi Box Ayam', 'category' => 'Catering', 'description' => null, 'price_estimate' => 25000, 'unit' => 'item'],
+            ]]);
+
+        expect(RecommendedVendor::count())->toBe(0);
+    });
+
+    test('a rejected vendor that saves a menu goes back to the admin', function () use ($listing) {
+        $owner = User::factory()->vendor()->create(['vendor_status' => VendorStatus::Rejected, 'vendor_note' => 'Add prices.']);
+
+        $this->actingAs($owner)->post(route('my-vendors.store'), $listing());
+
+        expect($owner->refresh())
+            ->vendor_status->toBe(VendorStatus::Pending)
+            ->vendor_note->toBeNull();
     });
 
     test('regular users and the admin cannot list vendors through a vendor account', function () use ($listing) {
@@ -119,7 +184,7 @@ describe('listing a vendor', function () use ($listing) {
         expect(RecommendedVendor::count())->toBe(0);
     });
 
-    test('editing a vendor sends it back to the admin and clears the old rejection', function () use ($listing) {
+    test('editing a menu that was rejected on its own shows it again and clears the old note', function () use ($listing) {
         $owner = User::factory()->vendor()->create();
         $vendor = RecommendedVendor::factory()->create([
             'user_id' => $owner->id,
@@ -133,11 +198,11 @@ describe('listing a vendor', function () use ($listing) {
 
         expect($vendor->refresh())
             ->name->toBe('Dapur Baru')
-            ->status->toBe(VendorStatus::Pending)
+            ->status->toBe(VendorStatus::Approved)
             ->admin_note->toBeNull();
     });
 
-    test('an approved vendor leaves the user directory until the admin approves the change again', function () use ($listing) {
+    test('an edited menu of an approved vendor stays in the user directory', function () use ($listing) {
         $owner = User::factory()->vendor()->create();
         $vendor = RecommendedVendor::factory()->create(['user_id' => $owner->id]);
 
@@ -145,7 +210,7 @@ describe('listing a vendor', function () use ($listing) {
 
         $this->actingAs(User::factory()->create())
             ->get(route('vendors.index'))
-            ->assertInertia(fn (Assert $page) => $page->has('vendors', 0));
+            ->assertInertia(fn (Assert $page) => $page->has('vendors', 1));
     });
 
     test('a vendor account cannot edit or delete another account\'s vendor', function () use ($listing) {
@@ -172,7 +237,8 @@ describe('what users see', function () {
     test('only approved vendors reach the directory and the vendor picker', function () {
         RecommendedVendor::factory()->create(['name' => 'Approved Hall']);
         RecommendedVendor::factory()->pending()->create(['name' => 'Waiting Hall']);
-        RecommendedVendor::factory()->pending()->create(['name' => 'Rejected Hall', 'status' => VendorStatus::Rejected]);
+        RecommendedVendor::factory()->create(['name' => 'Rejected Hall', 'user_id' => User::factory()->vendor()->state(['vendor_status' => VendorStatus::Rejected])]);
+        RecommendedVendor::factory()->create(['name' => 'Rejected Menu', 'user_id' => User::factory()->vendor(), 'status' => VendorStatus::Rejected]);
         $need = VendorNeed::factory()->for(Event::factory())->create();
 
         $user = $need->event->user;
@@ -214,6 +280,16 @@ describe('what users see', function () {
 });
 
 describe('the vendor account page', function () {
+    test('a vendor account sees its own approval status and the admin note', function () {
+        $owner = User::factory()->vendor()->create(['vendor_status' => VendorStatus::Rejected, 'vendor_note' => 'Add prices.']);
+
+        $this->actingAs($owner)
+            ->get(route('vendors.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('account.status', 'rejected')
+                ->where('account.note', 'Add prices.'));
+    });
+
     test('a vendor account sees only its own vendors, with status, note and reviews', function () {
         $owner = User::factory()->vendor()->create();
         $mine = RecommendedVendor::factory()->create(['user_id' => $owner->id, 'name' => 'Dapur Nusantara']);
@@ -235,18 +311,22 @@ describe('the vendor account page', function () {
 });
 
 describe('approval by the admin', function () {
-    test('the admin sees the vendors waiting for approval', function () {
+    test('the admin sees the vendor accounts waiting for approval, with their menus', function () {
         RecommendedVendor::factory()->create();
-        $waiting = RecommendedVendor::factory()->pending()->create();
-        RecommendedVendor::factory()->pending()->create(['status' => VendorStatus::Rejected]);
+        $waiting = User::factory()->pendingVendor()->create(['company_name' => 'Dapur Nusantara']);
+        RecommendedVendor::factory()->count(2)->create(['user_id' => $waiting->id]);
+        User::factory()->pendingVendor()->create(['company_name' => 'Just Signed Up']);
+        User::factory()->vendor()->create(['vendor_status' => VendorStatus::Rejected]);
 
         $this->actingAs(User::factory()->admin()->create())
             ->get(route('vendors.index'))
             ->assertInertia(fn (Assert $page) => $page
                 ->has('vendors', 1)
-                ->has('pendingVendors', 1)
+                ->has('pendingVendors', 2)
                 ->where('pendingVendors.0.id', $waiting->id)
-                ->where('pendingVendors.0.owner', $waiting->owner->name));
+                ->where('pendingVendors.0.name', 'Dapur Nusantara')
+                ->has('pendingVendors.0.menus', 2)
+                ->has('pendingVendors.1.menus', 0));
     });
 
     test('regular users never receive the approval queue', function () {
@@ -257,70 +337,61 @@ describe('approval by the admin', function () {
             ->assertInertia(fn (Assert $page) => $page->where('pendingVendors', null));
     });
 
-    test('approving a vendor shows it to users', function () {
-        $vendor = RecommendedVendor::factory()->pending()->create();
+    test('approving a vendor account shows all its menus to users', function () {
+        $account = User::factory()->pendingVendor()->create();
+        RecommendedVendor::factory()->count(2)->create(['user_id' => $account->id]);
 
         $this->actingAs(User::factory()->admin()->create())
-            ->patch(route('vendors.status.update', $vendor), ['status' => 'approved'])
+            ->patch(route('vendor-accounts.status.update', $account), ['status' => 'approved'])
             ->assertRedirect();
 
-        expect($vendor->refresh()->status)->toBe(VendorStatus::Approved);
+        expect($account->refresh()->vendor_status)->toBe(VendorStatus::Approved);
 
         $this->actingAs(User::factory()->create())
             ->get(route('vendors.index'))
-            ->assertInertia(fn (Assert $page) => $page->has('vendors', 1));
+            ->assertInertia(fn (Assert $page) => $page->has('vendors', 2));
     });
 
-    test('rejecting needs a reason that the owner can read', function () {
-        $vendor = RecommendedVendor::factory()->pending()->create();
+    test('rejecting needs a reason that the vendor can read', function () {
+        $account = User::factory()->pendingVendor()->create();
         $admin = User::factory()->admin()->create();
 
         $this->actingAs($admin)
-            ->patch(route('vendors.status.update', $vendor), ['status' => 'rejected'])
+            ->patch(route('vendor-accounts.status.update', $account), ['status' => 'rejected'])
             ->assertSessionHasErrors('admin_note');
 
         $this->actingAs($admin)
-            ->patch(route('vendors.status.update', $vendor), ['status' => 'rejected', 'admin_note' => 'No contact details.'])
+            ->patch(route('vendor-accounts.status.update', $account), ['status' => 'rejected', 'admin_note' => 'No contact details.'])
             ->assertRedirect();
 
-        expect($vendor->refresh())
-            ->status->toBe(VendorStatus::Rejected)
-            ->admin_note->toBe('No contact details.');
+        expect($account->refresh())
+            ->vendor_status->toBe(VendorStatus::Rejected)
+            ->vendor_note->toBe('No contact details.');
     });
 
     test('approving clears an earlier rejection note', function () {
-        $vendor = RecommendedVendor::factory()->pending()->create(['status' => VendorStatus::Rejected, 'admin_note' => 'Old note.']);
+        $account = User::factory()->vendor()->create(['vendor_status' => VendorStatus::Rejected, 'vendor_note' => 'Old note.']);
 
         $this->actingAs(User::factory()->admin()->create())
-            ->patch(route('vendors.status.update', $vendor), ['status' => 'approved', 'admin_note' => 'ignored']);
+            ->patch(route('vendor-accounts.status.update', $account), ['status' => 'approved', 'admin_note' => 'ignored']);
 
-        expect($vendor->refresh()->admin_note)->toBeNull();
+        expect($account->refresh()->vendor_note)->toBeNull();
     });
 
-    test('only the admin can approve', function () {
-        $vendor = RecommendedVendor::factory()->pending()->create();
+    test('only the admin can approve, and only vendor accounts', function () {
+        $account = User::factory()->pendingVendor()->create();
 
-        $this->actingAs(User::factory()->create())->patch(route('vendors.status.update', $vendor), ['status' => 'approved'])->assertForbidden();
-        $this->actingAs($vendor->owner)->patch(route('vendors.status.update', $vendor), ['status' => 'approved'])->assertForbidden();
+        $this->actingAs(User::factory()->create())->patch(route('vendor-accounts.status.update', $account), ['status' => 'approved'])->assertForbidden();
+        $this->actingAs($account)->patch(route('vendor-accounts.status.update', $account), ['status' => 'approved'])->assertForbidden();
+        $this->actingAs(User::factory()->admin()->create())
+            ->patch(route('vendor-accounts.status.update', User::factory()->create()), ['status' => 'approved'])
+            ->assertNotFound();
 
-        expect($vendor->refresh()->status)->toBe(VendorStatus::Pending);
+        expect($account->refresh()->vendor_status)->toBe(VendorStatus::Pending);
     });
 });
 
 describe('telling vendors apart', function () {
-    test('the admin is warned when a waiting vendor has the name of a recommended one', function () {
-        RecommendedVendor::factory()->create(['name' => 'Dian Catering']);
-        RecommendedVendor::factory()->pending()->create(['name' => '  dian catering ']);
-        RecommendedVendor::factory()->pending()->create(['name' => 'Another Hall']);
-
-        $this->actingAs(User::factory()->admin()->create())
-            ->get(route('vendors.index'))
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('pendingVendors.0.name', '  dian catering ')
-                ->where('pendingVendors.0.already_listed', true)
-                ->where('pendingVendors.1.already_listed', false));
-    });
-
     test('everyone sees which vendor account manages a recommended vendor', function () {
         $owner = User::factory()->vendor()->create(['name' => 'Budi Owner']);
         RecommendedVendor::factory()->create(['user_id' => $owner->id]);

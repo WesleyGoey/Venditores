@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\VendorStatus;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -38,7 +39,7 @@ class UserFactory extends Factory
      */
     public function admin(): static
     {
-        return $this->state(fn(array $attributes) => [
+        return $this->state(fn (array $attributes) => [
             'is_admin' => true,
         ]);
     }
@@ -48,8 +49,19 @@ class UserFactory extends Factory
      */
     public function vendor(): static
     {
-        return $this->state(fn(array $attributes) => [
+        return $this->state(fn (array $attributes) => [
             'is_vendor' => true,
+            'vendor_status' => VendorStatus::Approved,
+        ]);
+    }
+
+    /**
+     * A vendor account the admin has not decided on yet.
+     */
+    public function pendingVendor(): static
+    {
+        return $this->vendor()->state(fn (array $attributes) => [
+            'vendor_status' => VendorStatus::Pending,
         ]);
     }
 
@@ -58,7 +70,7 @@ class UserFactory extends Factory
      */
     public function unverified(): static
     {
-        return $this->state(fn(array $attributes) => [
+        return $this->state(fn (array $attributes) => [
             'email_verified_at' => null,
         ]);
     }

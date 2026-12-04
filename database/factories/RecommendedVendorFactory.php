@@ -26,13 +26,12 @@ class RecommendedVendorFactory extends Factory
     }
 
     /**
-     * A vendor listed by a vendor account that the admin has not decided on yet.
+     * A menu of a vendor account that the admin has not decided on yet.
      */
     public function pending(): static
     {
-        return $this->state(fn(array $attributes) => [
-            'user_id' => User::factory()->vendor(),
-            'status' => VendorStatus::Pending,
+        return $this->state(fn (array $attributes) => [
+            'user_id' => User::factory()->pendingVendor(),
         ]);
     }
 }

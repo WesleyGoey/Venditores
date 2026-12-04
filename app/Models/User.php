@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\VendorStatus;
 use App\Services\SupabaseAuth;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -57,11 +58,20 @@ class User extends Authenticatable implements MustVerifyEmail
             'password' => 'hashed',
             'is_admin' => 'boolean',
             'is_vendor' => 'boolean',
+            'vendor_status' => VendorStatus::class,
         ];
     }
 
     /**
-     * The vendors this account listed, when it is a vendor account.
+     * A vendor account the admin approved. Only its menus are shown to committees.
+     */
+    public function isApprovedVendor(): bool
+    {
+        return $this->is_vendor && $this->vendor_status === VendorStatus::Approved;
+    }
+
+    /**
+     * The menus this account listed, when it is a vendor account.
      *
      * @return HasMany<RecommendedVendor, $this>
      */

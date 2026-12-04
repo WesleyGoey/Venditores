@@ -29,7 +29,8 @@ class VendorHistory
             ->unique(fn (Quote $quote): string => mb_strtolower($quote->vendor_name).'|'.mb_strtolower($quote->vendorNeed->category))
             ->take(self::LIMIT)
             ->map(fn (Quote $quote): array => [
-                'recommended_vendor_id' => $quote->recommended_vendor_id,
+                'menu_ids' => $quote->menus->modelKeys(),
+                'owner' => $quote->menus->first()?->owner?->displayName(),
                 'name' => $quote->vendor_name,
                 'contact' => $quote->vendor_contact,
                 'price' => $quote->price,
@@ -44,7 +45,7 @@ class VendorHistory
     private function acceptedQuotes(User $user)
     {
         return Quote::query()
-            ->with('vendorNeed.event')
+            ->with(['vendorNeed.event', 'menus.owner:id,name,company_name'])
             ->where('status', QuoteStatus::Accepted->value)
             ->whereHas('vendorNeed.event', fn ($events) => $events->whereBelongsTo($user));
     }

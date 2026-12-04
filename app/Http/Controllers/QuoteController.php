@@ -21,7 +21,8 @@ class QuoteController extends Controller
      */
     public function store(StoreQuoteRequest $request, Event $event, VendorNeed $vendorNeed): RedirectResponse
     {
-        $quote = $vendorNeed->quotes()->create($request->validated());
+        $quote = $vendorNeed->quotes()->create($request->safe()->except('menu_ids'));
+        $quote->menus()->sync($request->validated('menu_ids') ?? []);
 
         if ($quote->status === QuoteStatus::Accepted) {
             $this->unchooseOthers($vendorNeed, $quote);
@@ -41,7 +42,7 @@ class QuoteController extends Controller
 
         // A renamed quote is no longer the registered vendor it came from.
         if ($quote->isDirty('vendor_name')) {
-            $quote->recommended_vendor_id = null;
+            $quote->menus()->detach();
         }
 
         if ($quote->isDirty('price') && $quote->spec_score !== null) {

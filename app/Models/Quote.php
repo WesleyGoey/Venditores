@@ -7,6 +7,7 @@ use Database\Factories\QuoteFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Quote extends Model
 {
@@ -19,7 +20,6 @@ class Quote extends Model
      * @var list<string>
      */
     protected $fillable = [
-        'recommended_vendor_id',
         'vendor_name',
         'vendor_contact',
         'price',
@@ -58,13 +58,13 @@ class Quote extends Model
     }
 
     /**
-     * The registered vendor the quote was added from. Null for a vendor typed by hand.
+     * The menus of a registered vendor the quote was added from. Empty for a vendor typed by hand.
      *
-     * @return BelongsTo<RecommendedVendor, $this>
+     * @return BelongsToMany<RecommendedVendor, $this>
      */
-    public function recommendedVendor(): BelongsTo
+    public function menus(): BelongsToMany
     {
-        return $this->belongsTo(RecommendedVendor::class);
+        return $this->belongsToMany(RecommendedVendor::class, 'quote_menus');
     }
 
     /**
@@ -72,6 +72,6 @@ class Quote extends Model
      */
     public function isReviewable(): bool
     {
-        return $this->recommended_vendor_id !== null;
+        return $this->menus->isNotEmpty();
     }
 }

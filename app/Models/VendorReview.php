@@ -64,30 +64,38 @@ class VendorReview extends Model
      */
     public static function summariesFor(iterable $vendorNames, ?User $viewer = null): array
     {
-        $keys = collect($vendorNames)->map(fn(string $name): string => self::keyFor($name))->unique()->values();
+        $keys = collect($vendorNames)->map(fn (string $name): string => self::keyFor($name))->unique()->values();
 
         if ($keys->isEmpty()) {
             return [];
         }
 
+        // A quote from a vendor account carries the vendor's name, so its menus are found through the owner too.
         $recommended = RecommendedVendor::query()
-            ->whereIn(DB::raw('lower(name)'), $keys->all())
-            ->get(['id', 'name'])
-            ->mapWithKeys(fn(RecommendedVendor $vendor): array => [$vendor->id => self::keyFor($vendor->name)]);
+            ->with('owner:id,name,company_name')
+            ->where(fn ($match) => $match
+                ->whereIn(DB::raw('lower(name)'), $keys->all())
+                ->orWhereHas('owner', fn ($owner) => $owner->whereIn(DB::raw('lower(company_name)'), $keys->all())))
+            ->get(['id', 'name', 'user_id'])
+            ->mapWithKeys(fn (RecommendedVendor $vendor): array => [
+                $vendor->id => $keys->contains(self::keyFor($vendor->name)) ? self::keyFor($vendor->name) : self::keyFor((string) $vendor->owner?->company_name),
+            ]);
 
         return self::query()
             ->with(['user:id,name', 'quote.vendorNeed.event:id,name'])
-            ->where(fn($query) => $query
+            ->where(fn ($query) => $query
                 ->whereIn('vendor_name', $keys->all())
                 ->orWhereIn('recommended_vendor_id', $recommended->keys()->all()))
             ->latest()
             ->get()
-            ->groupBy(fn(VendorReview $review): string => $review->vendor_name ?? $recommended[$review->recommended_vendor_id])
-            ->map(fn($reviews): array => [
+            ->groupBy(fn (VendorReview $review): string => $review->vendor_name ?? $recommended[$review->recommended_vendor_id])
+            // An order with several menus has one review row per menu; count it once.
+            ->map(fn ($reviews) => $reviews->unique(fn (VendorReview $review): string => $review->quote_id ? 'quote-'.$review->quote_id : 'review-'.$review->id))
+            ->map(fn ($reviews): array => [
                 'rating' => round((float) $reviews->avg('rating'), 1),
                 'reviews_count' => $reviews->count(),
                 'my_review' => $viewer ? $reviews->firstWhere('user_id', $viewer->id)?->only(['rating', 'comment']) : null,
-                'reviews' => $reviews->map(fn(VendorReview $review): array => [
+                'reviews' => $reviews->map(fn (VendorReview $review): array => [
                     'id' => $review->id,
                     'user' => $review->user->name,
                     // The event the review was written for, shown only to its author: other users' event names stay private.

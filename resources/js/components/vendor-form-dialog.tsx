@@ -21,7 +21,7 @@ type VendorFormData = {
 };
 
 /**
- * Edit a recommended vendor (the admin), or add and edit an offering (mine: a vendor account, whose every save waits for the admin).
+ * Edit a menu of a recommended vendor (the admin), or add and edit a menu (mine: a vendor account).
  * Only vendor accounts add new ones.
  */
 export default function VendorFormDialog({ vendor, mine = false, trigger }: { vendor?: RecommendedVendor; mine?: boolean; trigger: ReactNode }) {
@@ -78,10 +78,10 @@ export default function VendorFormDialog({ vendor, mine = false, trigger }: { ve
             <DialogTrigger asChild>{trigger}</DialogTrigger>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>{mine ? (isEditing ? 'Edit offering' : 'Add offering') : 'Edit vendor'}</DialogTitle>
+                    <DialogTitle>{mine ? (isEditing ? 'Edit menu' : 'Add menu') : 'Edit menu'}</DialogTitle>
                     <DialogDescription>
                         {mine
-                            ? 'The admin checks it first. Once approved, committees see it on vendor needs with the same category.'
+                            ? 'Once the admin approves your account, committees see it on vendor needs with the same category.'
                             : 'Users see it on vendor needs with the same category.'}
                     </DialogDescription>
                 </DialogHeader>
@@ -89,7 +89,7 @@ export default function VendorFormDialog({ vendor, mine = false, trigger }: { ve
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div className="grid content-start gap-2">
                             <Label htmlFor="vendor-name" required>
-                                {mine ? 'Offering name' : 'Name'}
+                                Menu name
                             </Label>
                             <Input id="vendor-name" value={data.name} onChange={(e) => setData('name', e.target.value)} required />
                             <InputError message={errors.name} />
@@ -186,7 +186,7 @@ export default function VendorFormDialog({ vendor, mine = false, trigger }: { ve
                         </div>
                     </div>
                     <DialogFooter>
-                        <Button disabled={processing}>{isEditing ? (mine ? 'Save and send to admin' : 'Save') : 'Send to admin'}</Button>
+                        <Button disabled={processing}>{isEditing ? 'Save' : 'Save menu'}</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>
