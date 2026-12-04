@@ -17,7 +17,7 @@ interface VendorMenuDialogProps {
     trigger: ReactNode;
 }
 
-/** Check the menus of one vendor, pick several with how many of each, and add them as one quote. */
+/** Check the menus of one vendor, pick several with how many of each, and add each menu as its own quote. */
 export default function VendorMenuDialog({ eventId, vendorNeedId, vendor, trigger }: VendorMenuDialogProps) {
     const [open, setOpen] = useState(false);
     const [processing, setProcessing] = useState(false);
@@ -47,33 +47,36 @@ export default function VendorMenuDialog({ eventId, vendorNeedId, vendor, trigge
         });
     };
 
-    const addQuote = () => {
-        const lines = picked.map((menu) => {
+    const addQuotes = () => {
+        const vendorContact = [vendor.contact, vendor.website].filter(Boolean).join(' · ');
+
+        // One quote per menu, so the committee compares and chooses each menu on its own.
+        const quotes = picked.map((menu) => {
             const quantity = Number(chosen[menu.id] || 0);
             const unit = menu.unit ? ` ${menu.unit}` : '';
             const price =
                 menu.price_estimate !== null ? ` × ${formatUnitPrice(menu.price_estimate, menu.unit)} = ${formatRupiah(lineTotal(menu))}` : '';
 
-            return `- ${menu.name}: ${quantity.toLocaleString('id-ID')}${unit}${price}${menu.description ? `\n  ${menu.description}` : ''}`;
+            return {
+                menu_id: menu.id,
+                vendor_name: vendor.name,
+                vendor_contact: vendorContact,
+                price: lineTotal(menu),
+                notes: `${menu.name}: ${quantity.toLocaleString('id-ID')}${unit}${price}${menu.description ? `\n${menu.description}` : ''}`,
+            };
         });
 
         setProcessing(true);
         router.post(
-            route('events.vendor-needs.quotes.store', [eventId, vendorNeedId]),
-            {
-                menu_ids: picked.map((menu) => menu.id),
-                vendor_name: vendor.name,
-                vendor_contact: [vendor.contact, vendor.website].filter(Boolean).join(' · '),
-                price: total,
-                notes: lines.join('\n'),
-            },
+            route('events.vendor-needs.menu-quotes.store', [eventId, vendorNeedId]),
+            { quotes },
             {
                 preserveScroll: true,
                 onSuccess: () => {
                     setOpen(false);
                     setChosen({});
                 },
-                onError: (errors) => setError(Object.values(errors)[0] ?? 'Could not add the quote.'),
+                onError: (errors) => setError(Object.values(errors)[0] ?? 'Could not add the quotes.'),
                 onFinish: () => setProcessing(false),
             },
         );
@@ -91,7 +94,7 @@ export default function VendorMenuDialog({ eventId, vendorNeedId, vendor, trigge
             <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
                 <DialogHeader>
                     <DialogTitle>{vendor.name}</DialogTitle>
-                    <DialogDescription>Tick the menus you want and how many of each. They are added together as one quote.</DialogDescription>
+                    <DialogDescription>Tick the menus you want and how many of each. Each menu is added as its own quote.</DialogDescription>
                 </DialogHeader>
 
                 <ul className="divide-foreground/10 border-foreground/10 divide-y border-y">
@@ -146,9 +149,9 @@ export default function VendorMenuDialog({ eventId, vendorNeedId, vendor, trigge
                         </span>
                         <span className="font-semibold tabular-nums">{formatRupiah(total)}</span>
                     </p>
-                    <Button onClick={addQuote} disabled={processing || picked.length === 0 || missingQuantity}>
+                    <Button onClick={addQuotes} disabled={processing || picked.length === 0 || missingQuantity}>
                         <Plus />
-                        Add as quote
+                        {picked.length > 1 ? `Add as ${picked.length} quotes` : 'Add as quote'}
                     </Button>
                 </DialogFooter>
             </DialogContent>

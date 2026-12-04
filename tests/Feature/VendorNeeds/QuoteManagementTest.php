@@ -233,3 +233,56 @@ test('a quote cannot mix menus of two vendors', function () {
         ])
         ->assertSessionHasErrors('menu_ids');
 });
+
+test('ticked menus of a vendor become one quote each, linked to their own menu', function () {
+    $need = VendorNeed::factory()->create();
+    $owner = User::factory()->vendor()->create(['company_name' => 'Dapur Nusantara']);
+    [$rice, $snack] = RecommendedVendor::factory()->count(2)->create(['user_id' => $owner->id])->all();
+
+    $this->actingAs($need->event->user)
+        ->post(route('events.vendor-needs.menu-quotes.store', [$need->event, $need]), [
+            'quotes' => [
+                ['menu_id' => $rice->id, 'vendor_name' => 'Dapur Nusantara', 'price' => 2_500_000, 'notes' => 'Nasi box: 100'],
+                ['menu_id' => $snack->id, 'vendor_name' => 'Dapur Nusantara', 'price' => 1_000_000, 'notes' => 'Snack box: 100'],
+            ],
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect();
+
+    $quotes = $need->quotes()->with('menus')->orderBy('id')->get();
+
+    expect($quotes)->toHaveCount(2)
+        ->and($quotes->pluck('price')->all())->toBe([2_500_000, 1_000_000])
+        ->and($quotes[0]->menus->modelKeys())->toBe([$rice->id])
+        ->and($quotes[1]->menus->modelKeys())->toBe([$snack->id])
+        ->and($need->refresh()->procurement_status)->toBe(ProcurementStatus::Searching);
+});
+
+test('menu quotes are refused for a menu that is not approved, and nothing is added', function () {
+    $need = VendorNeed::factory()->create();
+    $approved = RecommendedVendor::factory()->create(['user_id' => User::factory()->vendor()]);
+
+    $this->actingAs($need->event->user)
+        ->post(route('events.vendor-needs.menu-quotes.store', [$need->event, $need]), [
+            'quotes' => [
+                ['menu_id' => $approved->id, 'vendor_name' => 'Vendor', 'price' => 1_000_000],
+                ['menu_id' => RecommendedVendor::factory()->pending()->create()->id, 'vendor_name' => 'Vendor', 'price' => 1_000_000],
+            ],
+        ])
+        ->assertSessionHasErrors('quotes.1.menu_id');
+
+    expect($need->quotes()->count())->toBe(0);
+});
+
+test('other users cannot add menu quotes to an event', function () {
+    $need = VendorNeed::factory()->create();
+    $menu = RecommendedVendor::factory()->create(['user_id' => User::factory()->vendor()]);
+
+    $this->actingAs(User::factory()->create())
+        ->post(route('events.vendor-needs.menu-quotes.store', [$need->event, $need]), [
+            'quotes' => [['menu_id' => $menu->id, 'vendor_name' => 'Vendor', 'price' => 1_000_000]],
+        ])
+        ->assertNotFound();
+
+    expect($need->quotes()->count())->toBe(0);
+});
