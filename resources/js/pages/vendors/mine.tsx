@@ -453,7 +453,8 @@ export default function MyVendors({ account, vendors }: MyVendorsProps) {
                                                 <>
                                                     {/* "Reviews (0)" already says there are none, so the rating only shows once there is one. */}
                                                     {menu.reviews_count > 0 && <RatingSummary rating={menu.rating} count={menu.reviews_count} />}
-                                                    <div className="-ml-2">
+                                                    {/* -ml-3 cancels the button's own padding, so its text lines up with the menu name above. */}
+                                                    <div className="-ml-3">
                                                         <VendorReviewsDialog vendor={menu} />
                                                     </div>
                                                 </>

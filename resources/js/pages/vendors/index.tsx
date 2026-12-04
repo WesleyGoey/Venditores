@@ -354,7 +354,7 @@ export default function VendorsIndex({ vendors, pendingVendors }: VendorsIndexPr
                                     menus={vendor.menus}
                                     empty="No menu fits this search or category."
                                     footer={(menu) => (
-                                        <div className="-ml-2 flex min-w-0 items-center gap-1">
+                                        <div className="-ml-3 flex min-w-0 items-center gap-1">
                                             <VendorReviewsDialog vendor={menu} />
                                             {isAdmin && (
                                                 <div className="ml-auto flex shrink-0 items-center gap-1">

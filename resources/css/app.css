@@ -203,8 +203,13 @@
     scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
-/* The page keeps room for its scrollbar, so a short page and a long one line up instead of shifting sideways. */
+/*
+  The page always keeps room for its scrollbar, so a short page and a long one line up instead of shifting sideways.
+  scrollbar-gutter alone still let pages shift in Safari (seen on the settings tabs), so the page always
+  has a scrollbar. Its track is clear, so on a short page the room shows as blank margin.
+*/
 html {
+    overflow-y: scroll;
     scrollbar-gutter: stable;
 }
 
