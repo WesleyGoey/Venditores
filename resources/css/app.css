@@ -313,6 +313,33 @@ html body[data-scroll-locked] {
     }
 }
 
+/*
+  App lists. A row arrives with a short rise when its list appears (a card opens, a filter changes), staggered by --i and
+  capped so a long list never waits. The fill only covers the delay, so nothing holds the row's transform afterwards.
+  A dragged row and the rows making room for it move with the separate translate property (pages/vendors/mine.tsx).
+*/
+@keyframes row-in {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.row-in {
+    animation: row-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: calc(min(var(--i, 0), 6) * 45ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .row-in {
+        animation: none;
+    }
+}
+
 /* Landing: orbs sit behind the glass so it has something to refract. Slow drift, transform only. */
 @keyframes drift {
     0%,
@@ -346,7 +373,7 @@ html body[data-scroll-locked] {
 
 /* Fine film grain over the landing so flat cream does not read as a plain fill. */
 .grain::after {
-    content: "";
+    content: '';
     position: fixed;
     inset: 0;
     z-index: 50;

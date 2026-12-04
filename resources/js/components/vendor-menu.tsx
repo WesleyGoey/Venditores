@@ -10,11 +10,11 @@ export function ContactLinks({ contact, website, className }: { contact: string 
     }
 
     return (
-        <div className={cn('text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs', className)}>
+        <div className={cn('text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-sm', className)}>
             {contact && <span>{contact}</span>}
             {website && (
                 <a href={website} target="_blank" rel="noreferrer noopener" className="text-primary inline-flex items-center gap-1 hover:underline">
-                    <ExternalLink className="size-3" />
+                    <ExternalLink className="size-3.5" />
                     {linkLabel(website)}
                 </a>
             )}
@@ -30,11 +30,11 @@ export function MenuPrice({ price, unit, className }: { price: number | null; un
                 <span className="text-muted-foreground text-sm">No price</span>
             ) : (
                 <>
-                    <span className="font-display font-semibold">
+                    <span className="font-display text-lg font-semibold">
                         {unit ? '' : '~ '}
                         {formatRupiah(price)}
                     </span>
-                    {unit && <span className="text-muted-foreground text-xs"> / {unit}</span>}
+                    {unit && <span className="text-muted-foreground text-sm"> / {unit}</span>}
                 </>
             )}
         </p>

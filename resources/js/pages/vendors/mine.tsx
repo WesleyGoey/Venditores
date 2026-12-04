@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 import { type RecommendedVendor, type SharedData, type VendorReview, type VendorStatus } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { GripVertical, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
-import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 
 type MyMenu = RecommendedVendor & {
     /** A menu is only rejected on its own when the admin did so before accounts were verified as a whole. */
@@ -39,6 +39,20 @@ type SaveState = 'idle' | 'saving' | 'saved' | 'failed';
 
 const sameOrder = (a: number[], b: number[]) => a.length === b.length && a.every((id, index) => id === b[index]);
 
+const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** A drag in progress, kept outside React so following the pointer never waits for a render. */
+interface DragState {
+    id: number;
+    /** Where the pointer and the row's top (in list coordinates) were when the drag started. */
+    startY: number;
+    startTop: number;
+    /** How far the pointer has moved since, kept inside the list. */
+    dy: number;
+}
+
 /**
  * What a vendor account sees: whether the admin verified it, its contact, and its offerings with what committees wrote
  * about each one. The vendor drags a menu by its handle (or moves it with the arrow keys) to set the order committees see.
@@ -61,8 +75,13 @@ export default function MyVendors({ account, vendors }: MyVendorsProps) {
     const [draggingId, setDraggingId] = useState<number | null>(null);
     const [saveState, setSaveState] = useState<SaveState>('idle');
     const [announcement, setAnnouncement] = useState('');
+    const list = useRef<HTMLUListElement>(null);
     const rows = useRef(new Map<number, HTMLLIElement>());
     const orderBeforeDrag = useRef<number[]>([]);
+    const dragState = useRef<DragState | null>(null);
+    // Where each row was on screen just before the order changed, so it can glide from there to its new place.
+    const before = useRef<Map<number, number> | null>(null);
+    const glides = useRef(new Map<number, Animation>());
 
     const byId = useMemo(() => new Map(vendors.map((menu) => [menu.id, menu])), [vendors]);
     const ordered = order.map((id) => byId.get(id)).filter((menu): menu is MyMenu => menu !== undefined);
@@ -96,57 +115,152 @@ export default function MyVendors({ account, vendors }: MyVendorsProps) {
                 onSuccess: () => setSaveState('saved'),
                 onError: () => {
                     setSaveState('failed');
-                    setOrder(serverIds);
+                    changeOrder(serverIds);
                 },
             },
         );
     };
 
+    /** The dragged row sits under the pointer wherever the list has put it. */
+    const placeDraggedRow = () => {
+        const drag = dragState.current;
+        const row = drag ? rows.current.get(drag.id) : undefined;
+
+        if (drag && row) {
+            row.style.translate = `0 ${drag.startTop + drag.dy - row.offsetTop}px`;
+        }
+    };
+
+    const rememberPositions = () => {
+        before.current = new Map([...rows.current].map(([id, row]) => [id, row.getBoundingClientRect().top]));
+    };
+
+    const changeOrder = (next: number[]) => {
+        rememberPositions();
+        setOrder(next);
+    };
+
+    // FLIP: after the list reorders, every row that moved starts where it was and glides to its new place.
+    useLayoutEffect(() => {
+        const positions = before.current;
+        before.current = null;
+
+        if (positions && !reducedMotion()) {
+            rows.current.forEach((row, id) => {
+                if (id === dragState.current?.id) {
+                    return;
+                }
+
+                glides.current.get(id)?.cancel();
+
+                const from = positions.get(id);
+                const offset = from === undefined ? 0 : from - row.getBoundingClientRect().top;
+
+                if (Math.abs(offset) >= 1) {
+                    glides.current.set(id, row.animate([{ translate: `0 ${offset}px` }, { translate: '0 0' }], { duration: 280, easing: EASE }));
+                }
+            });
+        }
+
+        placeDraggedRow();
+    }, [order]);
+
+    /** The row settles into its slot, then flashes the landing page's blue once so the eye finds where it went. */
+    const land = (id: number) => {
+        const row = rows.current.get(id);
+
+        if (!row) {
+            return;
+        }
+
+        const lifted = row.style.translate;
+        row.style.translate = '';
+
+        if (reducedMotion()) {
+            return;
+        }
+
+        if (lifted) {
+            row.animate([{ translate: lifted }, { translate: '0 0' }], { duration: 240, easing: EASE });
+        }
+
+        row.animate([{ backgroundColor: 'rgb(36 76 255 / 0.12)' }, { backgroundColor: 'transparent' }], { duration: 900, easing: EASE });
+    };
+
     const startDrag = (event: PointerEvent<HTMLButtonElement>, id: number) => {
-        if (event.button !== 0) {
+        const row = rows.current.get(id);
+
+        if (event.button !== 0 || !row) {
             return;
         }
 
         event.currentTarget.setPointerCapture(event.pointerId);
         orderBeforeDrag.current = order;
+        dragState.current = { id, startY: event.clientY, startTop: row.offsetTop, dy: 0 };
         setDraggingId(id);
     };
 
-    // The dragged menu goes after every other menu whose middle is above the pointer.
+    // The dragged row follows the pointer. Its slot is decided against the other rows stacked without it, so the
+    // answer never depends on where the list has just put it and the rows do not flicker back and forth.
     const drag = (event: PointerEvent<HTMLButtonElement>) => {
-        if (draggingId === null) {
+        const state = dragState.current;
+        const row = state ? rows.current.get(state.id) : undefined;
+
+        if (!state || !row) {
             return;
         }
 
-        const others = order.filter((id) => id !== draggingId);
-        const index = others.filter((id) => {
-            const box = rows.current.get(id)?.getBoundingClientRect();
+        const listHeight = list.current?.offsetHeight ?? 0;
+        state.dy = Math.min(Math.max(event.clientY - state.startY, -state.startTop), listHeight - row.offsetHeight - state.startTop);
 
-            return box !== undefined && box.top + box.height / 2 < event.clientY;
-        }).length;
-        const next = [...others.slice(0, index), draggingId, ...others.slice(index)];
+        // Where the row's top would be in each slot. It takes the nearest, so it swaps once it covers half of its neighbour.
+        const rowTop = state.startTop + state.dy;
+        const others = order.filter((id) => id !== state.id);
+        const slotTops = [0];
 
-        if (!sameOrder(next, order)) {
-            setOrder(next);
+        for (const id of others) {
+            slotTops.push(slotTops[slotTops.length - 1] + (rows.current.get(id)?.offsetHeight ?? 0));
+        }
+
+        const index = slotTops.reduce((best, top, slot) => (Math.abs(top - rowTop) < Math.abs(slotTops[best] - rowTop) ? slot : best), 0);
+
+        const next = [...others.slice(0, index), state.id, ...others.slice(index)];
+
+        if (sameOrder(next, order)) {
+            placeDraggedRow();
+        } else {
+            changeOrder(next);
         }
     };
 
     const endDrag = () => {
-        if (draggingId === null) {
+        const state = dragState.current;
+
+        if (!state) {
             return;
         }
 
-        const menu = byId.get(draggingId);
+        const menu = byId.get(state.id);
+        dragState.current = null;
         setDraggingId(null);
+        land(state.id);
 
         if (!sameOrder(order, orderBeforeDrag.current)) {
-            setAnnouncement(`${menu?.name} moved to position ${order.indexOf(draggingId) + 1} of ${order.length}.`);
+            setAnnouncement(`${menu?.name} moved to position ${order.indexOf(state.id) + 1} of ${order.length}.`);
             save(order);
         }
     };
 
     const cancelDrag = () => {
-        setOrder(orderBeforeDrag.current);
+        const state = dragState.current;
+
+        if (!state) {
+            return;
+        }
+
+        dragState.current = null;
+        rows.current.get(state.id)?.style.removeProperty('translate');
+        changeOrder(orderBeforeDrag.current);
         setDraggingId(null);
     };
 
@@ -168,7 +282,8 @@ export default function MyVendors({ account, vendors }: MyVendorsProps) {
         const next = [...order];
         next.splice(from, 1);
         next.splice(to, 0, menu.id);
-        setOrder(next);
+        changeOrder(next);
+        land(menu.id);
         setAnnouncement(`${menu.name} moved to position ${to + 1} of ${next.length}.`);
         save(next);
     };
@@ -230,13 +345,13 @@ export default function MyVendors({ account, vendors }: MyVendorsProps) {
                     </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-5 py-3.5 sm:px-6">
-                    <span className="text-muted-foreground text-xs font-medium">Contact on every menu</span>
+                    <span className="text-muted-foreground text-sm font-medium">Contact on every menu</span>
                     {account.contact || account.website ? (
                         <ContactLinks contact={account.contact} website={account.website} />
                     ) : (
-                        <span className="text-xs">Not set yet. Committees cannot reach you.</span>
+                        <span className="text-sm">Not set yet. Committees cannot reach you.</span>
                     )}
-                    <Link href={route('profile.edit')} className="text-primary ml-auto text-xs font-medium hover:underline">
+                    <Link href={route('profile.edit')} className="text-primary ml-auto text-sm font-medium hover:underline">
                         Edit contact
                     </Link>
                 </div>
@@ -266,15 +381,15 @@ export default function MyVendors({ account, vendors }: MyVendorsProps) {
                 <div className="space-y-3">
                     {categories.length > 1 && <CategoryFilter categories={categories} value={category} onChange={setCategory} counts={counts} />}
 
-                    <p id="menu-order-hint" className={cn('text-xs', saveState === 'failed' ? 'text-destructive' : 'text-muted-foreground')}>
+                    <p id="menu-order-hint" className={cn('text-sm', saveState === 'failed' ? 'text-destructive' : 'text-muted-foreground')}>
                         {canReorder ? saveText[saveState] : vendors.length > 1 ? 'Choose All to change the order of your menus.' : null}
                     </p>
                     <div className="sheet overflow-hidden rounded-2xl">
-                        <div className="border-foreground/10 text-muted-foreground flex items-center justify-between gap-4 border-b px-5 py-2.5 text-xs font-medium sm:px-6">
+                        <div className="border-foreground/10 text-muted-foreground flex items-center justify-between gap-4 border-b px-5 py-2.5 text-xs font-medium tracking-wide uppercase sm:px-6">
                             <span>Menu</span>
                             <span>Price per unit</span>
                         </div>
-                        <ul className={cn('divide-foreground/10 divide-y', draggingId !== null && 'select-none')}>
+                        <ul key={category} ref={list} className={cn('divide-foreground/10 relative divide-y', draggingId !== null && 'select-none')}>
                             {shown.map((menu, index) => {
                                 const isDragging = draggingId === menu.id;
 
@@ -289,10 +404,11 @@ export default function MyVendors({ account, vendors }: MyVendorsProps) {
                                             }
                                         }}
                                         className={cn(
-                                            'relative grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 px-5 py-4 transition-[background-color,box-shadow] duration-200 sm:px-6',
+                                            'row-in relative grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 px-5 py-4 transition-[background-color,box-shadow,scale] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-6',
                                             canReorder && 'pl-11 sm:pl-12',
-                                            isDragging && 'z-10 bg-white/85 shadow-[0_12px_32px_rgb(92_64_24/0.16)] dark:bg-white/10',
+                                            isDragging && 'bg-background z-10 scale-[1.01] shadow-[0_16px_40px_rgb(92_64_24/0.18)]',
                                         )}
+                                        style={{ '--i': index } as CSSProperties}
                                     >
                                         {canReorder && (
                                             <button
@@ -305,19 +421,21 @@ export default function MyVendors({ account, vendors }: MyVendorsProps) {
                                                 onPointerCancel={cancelDrag}
                                                 onKeyDown={(event) => moveWithKeys(event, menu)}
                                                 className={cn(
-                                                    'text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute inset-y-2 left-2 flex w-8 touch-none items-start justify-center rounded-md pt-2.5 focus-visible:ring-2 focus-visible:outline-none sm:left-3',
+                                                    'text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute inset-y-2 left-2 flex w-8 touch-none items-start justify-center rounded-md pt-2.5 transition-colors focus-visible:ring-2 focus-visible:outline-none sm:left-3',
                                                     isDragging ? 'text-primary cursor-grabbing' : 'cursor-grab',
                                                 )}
                                             >
-                                                <GripVertical className="size-4" />
+                                                <GripVertical className="size-5" />
                                             </button>
                                         )}
                                         <div className="min-w-0">
-                                            <p className="leading-snug font-semibold">{menu.name}</p>
-                                            <p className="text-muted-foreground text-xs">{menu.category}</p>
+                                            <p className="text-lg leading-snug font-semibold">{menu.name}</p>
+                                            <p className="text-muted-foreground mt-0.5 text-sm">{menu.category}</p>
                                         </div>
                                         <MenuPrice price={menu.price_estimate} unit={menu.unit} />
-                                        {menu.description && <p className="text-foreground/80 col-span-2 max-w-prose text-sm">{menu.description}</p>}
+                                        {menu.description && (
+                                            <p className="text-foreground/80 col-span-2 max-w-prose text-base">{menu.description}</p>
+                                        )}
 
                                         <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                                             {menu.status === 'rejected' ? (
@@ -329,7 +447,7 @@ export default function MyVendors({ account, vendors }: MyVendorsProps) {
                                                             {menu.admin_note}
                                                         </p>
                                                     )}
-                                                    <p className="text-muted-foreground text-xs">Change it and save to show it again.</p>
+                                                    <p className="text-muted-foreground text-sm">Change it and save to show it again.</p>
                                                 </div>
                                             ) : (
                                                 <>

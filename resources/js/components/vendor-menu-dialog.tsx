@@ -6,11 +6,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { MenuPrice } from '@/components/vendor-menu';
 import { formatRupiah, formatUnitPrice } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import { type VendorGroup } from '@/lib/vendor-groups';
 import { type RecommendedVendor } from '@/types';
 import { router } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 
 interface VendorMenuDialogProps {
     eventId: number;
@@ -18,6 +19,8 @@ interface VendorMenuDialogProps {
     vendor: VendorGroup<RecommendedVendor>;
     /** The category shown first when the dialog opens, such as the one chosen under Other. */
     initialCategory?: string;
+    /** Show the category chips even when the vendor offers one category, so a list narrowed under Other says which one it shows. */
+    alwaysShowCategories?: boolean;
     trigger: ReactNode;
 }
 
@@ -25,7 +28,14 @@ interface VendorMenuDialogProps {
  * Check the menus of one vendor, pick several with how many of each, and add each menu as its own quote.
  * A vendor with menus in more than one category can be narrowed to one; ticked menus stay ticked while narrowed.
  */
-export default function VendorMenuDialog({ eventId, vendorNeedId, vendor, initialCategory = ALL_CATEGORIES, trigger }: VendorMenuDialogProps) {
+export default function VendorMenuDialog({
+    eventId,
+    vendorNeedId,
+    vendor,
+    initialCategory = ALL_CATEGORIES,
+    alwaysShowCategories = false,
+    trigger,
+}: VendorMenuDialogProps) {
     const [open, setOpen] = useState(false);
     const [category, setCategory] = useState(initialCategory);
     const [processing, setProcessing] = useState(false);
@@ -111,49 +121,67 @@ export default function VendorMenuDialog({ eventId, vendorNeedId, vendor, initia
             }}
         >
             <DialogTrigger asChild>{trigger}</DialogTrigger>
-            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+            <DialogContent className="pb-0 sm:max-w-2xl">
                 <DialogHeader>
                     <DialogTitle>{vendor.name}</DialogTitle>
                     <DialogDescription>Tick the menus you want and how many of each. Each menu is added as its own quote.</DialogDescription>
                 </DialogHeader>
 
-                {categories.length > 1 && <CategoryFilter categories={categories} value={shownCategory} onChange={setCategory} counts={counts} />}
+                {(categories.length > 1 || alwaysShowCategories) && (
+                    <CategoryFilter categories={categories} value={shownCategory} onChange={setCategory} counts={counts} />
+                )}
 
-                <ul className="divide-foreground/10 border-foreground/10 divide-y border-y">
-                    {shown.map((menu) => {
+                <ul key={shownCategory} className="divide-foreground/10 border-foreground/10 -mx-2 divide-y border-y">
+                    {shown.map((menu, index) => {
                         const isChosen = menu.id in chosen;
 
                         return (
-                            <li key={menu.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 gap-y-2 py-3.5">
+                            <li
+                                key={menu.id}
+                                className={cn(
+                                    'row-in grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 rounded-lg px-2 py-4 transition-colors duration-200',
+                                    isChosen ? 'bg-white/70 dark:bg-white/10' : 'hover:bg-white/40 dark:hover:bg-white/5',
+                                )}
+                                style={{ '--i': index } as CSSProperties}
+                            >
                                 <Checkbox
                                     id={`menu-${menu.id}`}
                                     checked={isChosen}
                                     onCheckedChange={(value) => toggle(menu, value === true)}
-                                    className="mt-0.5"
+                                    className="mt-1 size-5"
                                 />
                                 <label htmlFor={`menu-${menu.id}`} className="min-w-0 cursor-pointer space-y-0.5">
-                                    <span className="block leading-snug font-semibold">{menu.name}</span>
-                                    <span className="text-muted-foreground block text-xs">{menu.category}</span>
+                                    <span className="block text-base leading-snug font-semibold">{menu.name}</span>
+                                    <span className="text-muted-foreground block text-sm">{menu.category}</span>
                                     {menu.description && <span className="text-foreground/80 block pt-1 text-sm">{menu.description}</span>}
                                     <span className="block pt-1">
                                         <RatingSummary rating={menu.rating} count={menu.reviews_count} />
                                     </span>
                                 </label>
                                 <MenuPrice price={menu.price_estimate} unit={menu.unit} />
-                                {isChosen && (
-                                    <div className="col-span-2 col-start-2 flex items-center gap-2">
-                                        <Input
-                                            type="number"
-                                            min={1}
-                                            step={1}
-                                            value={chosen[menu.id]}
-                                            onChange={(e) => setChosen((current) => ({ ...current, [menu.id]: e.target.value }))}
-                                            className="h-9 w-24"
-                                            aria-label={`How many ${menu.name}`}
-                                        />
-                                        <span className="text-muted-foreground text-xs">{menu.unit ?? 'item'}</span>
+                                {/* The quantity opens below a ticked menu instead of appearing at once. */}
+                                <div
+                                    className={cn(
+                                        'col-span-2 col-start-2 grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+                                        isChosen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
+                                    )}
+                                    inert={!isChosen}
+                                >
+                                    <div className="overflow-hidden">
+                                        <div className="flex items-center gap-2 pt-3">
+                                            <Input
+                                                type="number"
+                                                min={1}
+                                                step={1}
+                                                value={chosen[menu.id] ?? ''}
+                                                onChange={(e) => setChosen((current) => ({ ...current, [menu.id]: e.target.value }))}
+                                                className="h-10 w-28 text-base"
+                                                aria-label={`How many ${menu.name}`}
+                                            />
+                                            <span className="text-muted-foreground text-sm">{menu.unit ?? 'item'}</span>
+                                        </div>
                                     </div>
-                                )}
+                                </div>
                             </li>
                         );
                     })}
@@ -161,12 +189,13 @@ export default function VendorMenuDialog({ eventId, vendorNeedId, vendor, initia
 
                 {error && <p className="text-destructive text-sm">{error}</p>}
 
-                <DialogFooter className="items-center gap-3 sm:justify-between">
-                    <p className="text-sm">
-                        <span className="text-muted-foreground">
-                            {picked.length} {picked.length === 1 ? 'menu' : 'menus'} ·{' '}
+                {/* The total stays in view while a long list scrolls. */}
+                <DialogFooter className="bg-background border-foreground/10 sticky bottom-0 -mx-6 items-center gap-3 border-t px-6 py-4 sm:justify-between">
+                    <p className="flex items-baseline gap-2">
+                        <span className="text-muted-foreground text-sm">
+                            {picked.length} {picked.length === 1 ? 'menu' : 'menus'}
                         </span>
-                        <span className="font-semibold tabular-nums">{formatRupiah(total)}</span>
+                        <span className="font-display text-xl font-semibold tabular-nums">{formatRupiah(total)}</span>
                     </p>
                     <Button onClick={addQuotes} disabled={processing || picked.length === 0 || missingQuantity}>
                         <Plus />

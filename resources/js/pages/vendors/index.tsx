@@ -1,5 +1,6 @@
 import CategoryFilter, { ALL_CATEGORIES } from '@/components/category-filter';
 import Heading from '@/components/heading';
+import SegmentedControl from '@/components/segmented-control';
 import SortSelect from '@/components/sort-select';
 import { RatingSummary } from '@/components/star-rating';
 import { Button } from '@/components/ui/button';
@@ -17,7 +18,7 @@ import { sortVendors, vendorSortOptions, type VendorSort } from '@/lib/vendor-so
 import { type RecommendedVendor, type SharedData, type VendorReview } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ChevronRight, Pencil, Search, Trash2 } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 
 type DirectoryMenu = RecommendedVendor & {
     /** Only sent to the admin. */
@@ -65,11 +66,22 @@ interface VendorCardProps {
  */
 function VendorCard({ id, name, details, links, aside, open, onOpenChange, children }: VendorCardProps) {
     const panelId = `vendor-menus-${id}`;
+    // Each opening remounts the menus, so their rows rise in again as the panel unfolds.
+    const [wasOpen, setWasOpen] = useState(open);
+    const [openings, setOpenings] = useState(0);
+
+    if (open !== wasOpen) {
+        setWasOpen(open);
+
+        if (open) {
+            setOpenings(openings + 1);
+        }
+    }
 
     return (
         <section className="sheet overflow-hidden rounded-2xl">
-            <div className="relative flex items-start gap-4 px-5 py-4 transition-colors hover:bg-white/40 md:px-6 dark:hover:bg-white/5">
-                <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="relative flex items-start gap-4 px-5 py-5 transition-colors duration-200 hover:bg-white/40 md:px-6 dark:hover:bg-white/5">
+                <div className="min-w-0 flex-1 space-y-2">
                     <button
                         type="button"
                         onClick={() => onOpenChange(!open)}
@@ -77,8 +89,8 @@ function VendorCard({ id, name, details, links, aside, open, onOpenChange, child
                         aria-controls={panelId}
                         className="focus-visible:after:ring-ring block cursor-pointer text-left after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset"
                     >
-                        <span className="block text-lg leading-tight font-semibold">{name}</span>
-                        <span className="text-muted-foreground mt-1 block text-xs">{details}</span>
+                        <span className="block text-xl leading-tight font-semibold tracking-tight">{name}</span>
+                        <span className="text-muted-foreground mt-1.5 block text-sm">{details}</span>
                     </button>
                     {/* Above the toggle's hit area, so the links stay clickable. */}
                     {links && <div className="relative w-fit">{links}</div>}
@@ -88,7 +100,7 @@ function VendorCard({ id, name, details, links, aside, open, onOpenChange, child
                     <ChevronRight
                         aria-hidden
                         className={cn(
-                            'text-primary size-5 transition-transform duration-300 ease-out motion-reduce:transition-none',
+                            'text-primary size-5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
                             open && 'rotate-90',
                         )}
                     />
@@ -97,12 +109,14 @@ function VendorCard({ id, name, details, links, aside, open, onOpenChange, child
             <div
                 id={panelId}
                 className={cn(
-                    'grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none',
+                    'grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
                     open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
                 )}
             >
                 <div className="overflow-hidden" inert={!open}>
-                    <div className="px-5 pb-5 md:px-6">{children}</div>
+                    <div key={openings} className="px-5 pb-5 md:px-6">
+                        {children}
+                    </div>
                 </div>
             </div>
         </section>
@@ -121,22 +135,26 @@ function MenuList<T extends PendingMenu>({ menus, footer, empty }: MenuListProps
     return (
         <div className="rounded-2xl border border-white/70 bg-white/45 dark:border-white/10 dark:bg-white/5">
             {menus.length === 0 ? (
-                <p className="text-muted-foreground px-4 py-4 text-sm">{empty}</p>
+                <p className="text-muted-foreground px-5 py-5 text-sm">{empty}</p>
             ) : (
                 <>
-                    <div className="border-foreground/10 text-muted-foreground flex justify-between gap-4 border-b px-4 py-2 text-xs font-medium">
+                    <div className="border-foreground/10 text-muted-foreground flex justify-between gap-4 border-b px-5 py-2.5 text-xs font-medium tracking-wide uppercase">
                         <span>Menu</span>
                         <span>Price per unit</span>
                     </div>
                     <ul className="divide-foreground/10 divide-y">
-                        {menus.map((menu) => (
-                            <li key={menu.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-1.5 px-4 py-3.5">
+                        {menus.map((menu, index) => (
+                            <li
+                                key={menu.id}
+                                className="row-in grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-2 px-5 py-4"
+                                style={{ '--i': index } as CSSProperties}
+                            >
                                 <div className="min-w-0">
-                                    <p className="leading-snug font-semibold">{menu.name}</p>
-                                    <p className="text-muted-foreground text-xs">{menu.category}</p>
+                                    <p className="text-lg leading-snug font-semibold">{menu.name}</p>
+                                    <p className="text-muted-foreground mt-0.5 text-sm">{menu.category}</p>
                                 </div>
                                 <MenuPrice price={menu.price_estimate} unit={menu.unit} />
-                                {menu.description && <p className="text-foreground/80 col-span-2 max-w-prose text-sm">{menu.description}</p>}
+                                {menu.description && <p className="text-foreground/80 col-span-2 max-w-prose text-base">{menu.description}</p>}
                                 {footer && <div className="col-span-2">{footer(menu)}</div>}
                             </li>
                         ))}
@@ -230,31 +248,15 @@ export default function VendorsIndex({ vendors, pendingVendors }: VendorsIndexPr
             <div className="flex flex-col gap-4">
                 <div className="flex flex-wrap items-center gap-3">
                     {pendingVendors !== null && (
-                        <div
-                            className="inline-flex rounded-xl border border-white/70 bg-white/40 p-1 text-sm dark:border-white/10 dark:bg-white/5"
-                            role="tablist"
-                        >
-                            {(
-                                [
-                                    ['pending', `Waiting for verification (${pendingVendors.length})`],
-                                    ['verified', `Verified (${groups.length})`],
-                                ] as const
-                            ).map(([value, label]) => (
-                                <button
-                                    key={value}
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={tab === value}
-                                    onClick={() => setTab(value)}
-                                    className={cn(
-                                        'rounded-md px-3 py-1.5 font-medium',
-                                        tab === value ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground',
-                                    )}
-                                >
-                                    {label}
-                                </button>
-                            ))}
-                        </div>
+                        <SegmentedControl
+                            label="Vendor accounts"
+                            value={tab}
+                            onChange={setTab}
+                            segments={[
+                                { value: 'pending', label: 'Waiting for verification', count: pendingVendors.length },
+                                { value: 'verified', label: 'Verified', count: groups.length },
+                            ]}
+                        />
                     )}
                     <div className="relative w-full max-w-xs">
                         <Search className="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
