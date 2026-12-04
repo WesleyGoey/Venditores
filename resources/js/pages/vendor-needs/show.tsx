@@ -14,7 +14,7 @@ import { quoteMeta } from '@/lib/status-meta';
 import { cn } from '@/lib/utils';
 import { type EventStatus, type Option, type Quote, type QuoteStatus, type RecommendedVendor, type UsedVendor, type VendorNeed } from '@/types';
 import { Head, router } from '@inertiajs/react';
-import { Check, ListOrdered, LoaderCircle, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Check, LoaderCircle, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
 interface ShowVendorNeedProps {
@@ -147,8 +147,15 @@ export default function ShowVendorNeed({
                                 category={vendorNeed.category}
                                 location={event.location}
                             />
-                            <Button variant="outline" size="sm" onClick={matchQuotes} disabled={matching || vendorNeed.quotes.length === 0}>
-                                {matching ? <LoaderCircle className="animate-spin" /> : <ListOrdered />}
+                            {/* Blue tint so the AI action stands apart from the neutral buttons; the pill stays reserved for Add quote. */}
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 dark:border-primary/50 dark:bg-primary/20 dark:hover:bg-primary/30 font-semibold"
+                                onClick={matchQuotes}
+                                disabled={matching || vendorNeed.quotes.length === 0}
+                            >
+                                {matching ? <LoaderCircle className="animate-spin" /> : <Sparkles />}
                                 {matching ? 'Scoring…' : 'Score offers'}
                             </Button>
                             <QuoteFormDialog
