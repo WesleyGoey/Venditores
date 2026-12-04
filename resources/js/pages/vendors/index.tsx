@@ -1,21 +1,22 @@
+import CategoryFilter, { ALL_CATEGORIES } from '@/components/category-filter';
 import Heading from '@/components/heading';
 import SortSelect from '@/components/sort-select';
 import { RatingSummary } from '@/components/star-rating';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import VendorFormDialog from '@/components/vendor-form-dialog';
+import { ContactLinks, MenuPrice } from '@/components/vendor-menu';
 import VendorRejectDialog from '@/components/vendor-reject-dialog';
 import VendorReviewsDialog from '@/components/vendor-reviews-dialog';
 import AppLayout from '@/layouts/app-layout';
 import { formatRupiah } from '@/lib/format';
 import { matchesSearch } from '@/lib/search';
-import { linkLabel } from '@/lib/social';
 import { cn } from '@/lib/utils';
 import { groupMenus } from '@/lib/vendor-groups';
 import { sortVendors, vendorSortOptions, type VendorSort } from '@/lib/vendor-sort';
 import { type RecommendedVendor, type SharedData, type VendorReview } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ChevronRight, ExternalLink, Pencil, Search, Trash2 } from 'lucide-react';
+import { ChevronRight, Pencil, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 
 type DirectoryMenu = RecommendedVendor & {
@@ -25,13 +26,15 @@ type DirectoryMenu = RecommendedVendor & {
     my_review: { rating: number; comment: string | null } | null;
 };
 
-type PendingMenu = Pick<RecommendedVendor, 'id' | 'name' | 'category' | 'description' | 'contact' | 'website' | 'price_estimate' | 'unit'>;
+type PendingMenu = Pick<RecommendedVendor, 'id' | 'name' | 'category' | 'description' | 'price_estimate' | 'unit'>;
 
-/** A vendor account waiting for the admin, with the menus it listed so far. */
+/** A vendor account waiting for the admin, with how to reach it and the menus it listed so far. */
 interface PendingVendor {
     id: number;
     name: string;
     email: string;
+    contact: string | null;
+    website: string | null;
     registered_at: string;
     menus: PendingMenu[];
 }
@@ -108,7 +111,7 @@ function VendorCard({ id, name, details, links, aside, open, onOpenChange, child
 
 interface MenuListProps<T extends PendingMenu> {
     menus: T[];
-    /** Extra lines under a menu: its links, its reviews, the admin's edit and delete. */
+    /** Extra lines under a menu: its reviews, the admin's edit and delete. */
     footer?: (menu: T) => ReactNode;
     empty: string;
 }
@@ -132,19 +135,7 @@ function MenuList<T extends PendingMenu>({ menus, footer, empty }: MenuListProps
                                     <p className="leading-snug font-semibold">{menu.name}</p>
                                     <p className="text-muted-foreground text-xs">{menu.category}</p>
                                 </div>
-                                <p className="text-right leading-snug whitespace-nowrap tabular-nums">
-                                    {menu.price_estimate === null ? (
-                                        <span className="text-muted-foreground text-sm">No price</span>
-                                    ) : (
-                                        <>
-                                            <span className="font-display font-semibold">
-                                                {menu.unit ? '' : '~ '}
-                                                {formatRupiah(menu.price_estimate)}
-                                            </span>
-                                            {menu.unit && <span className="text-muted-foreground text-xs"> / {menu.unit}</span>}
-                                        </>
-                                    )}
-                                </p>
+                                <MenuPrice price={menu.price_estimate} unit={menu.unit} />
                                 {menu.description && <p className="text-foreground/80 col-span-2 max-w-prose text-sm">{menu.description}</p>}
                                 {footer && <div className="col-span-2">{footer(menu)}</div>}
                             </li>
@@ -158,31 +149,13 @@ function MenuList<T extends PendingMenu>({ menus, footer, empty }: MenuListProps
 
 const menuCount = (count: number) => `${count} ${count === 1 ? 'menu' : 'menus'}`;
 
-function Links({ contact, website }: { contact: string | null; website: string | null }) {
-    if (!contact && !website) {
-        return null;
-    }
-
-    return (
-        <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
-            {contact && <span>{contact}</span>}
-            {website && (
-                <a href={website} target="_blank" rel="noreferrer noopener" className="text-primary inline-flex items-center gap-1 hover:underline">
-                    <ExternalLink className="size-3" />
-                    {linkLabel(website)}
-                </a>
-            )}
-        </div>
-    );
-}
-
 export default function VendorsIndex({ vendors, pendingVendors }: VendorsIndexProps) {
     const { auth, vendorCategories } = usePage<SharedData>().props;
     const isAdmin = auth.user.is_admin;
     // Something waiting for the admin is the first thing to see.
-    const [tab, setTab] = useState<'recommended' | 'pending'>(pendingVendors && pendingVendors.length > 0 ? 'pending' : 'recommended');
+    const [tab, setTab] = useState<'verified' | 'pending'>(pendingVendors && pendingVendors.length > 0 ? 'pending' : 'verified');
     const [query, setQuery] = useState('');
-    const [category, setCategory] = useState('All');
+    const [category, setCategory] = useState(ALL_CATEGORIES);
     const [sort, setSort] = useState<VendorSort>('name_asc');
     const [openKeys, setOpenKeys] = useState<Set<string>>(new Set());
     // While searching, every matching vendor stays open so the matching menu is visible.
@@ -203,7 +176,7 @@ export default function VendorsIndex({ vendors, pendingVendors }: VendorsIndexPr
     const categories = useMemo(() => {
         const used = new Set(vendors.map((menu) => menu.category));
 
-        return ['All', ...vendorCategories.filter((name) => used.has(name))];
+        return vendorCategories.filter((name) => used.has(name));
     }, [vendors, vendorCategories]);
 
     // A vendor shows when one of its menus fits the category and the search; only those menus are listed.
@@ -215,7 +188,7 @@ export default function VendorsIndex({ vendors, pendingVendors }: VendorsIndexPr
                         ...group,
                         menus: group.menus.filter(
                             (menu) =>
-                                (category === 'All' || menu.category === category) &&
+                                (category === ALL_CATEGORIES || menu.category === category) &&
                                 (matchesSearch(query, group.name) || matchesSearch(query, menu.name, menu.category, menu.description)),
                         ),
                     }))
@@ -247,11 +220,11 @@ export default function VendorsIndex({ vendors, pendingVendors }: VendorsIndexPr
         <AppLayout>
             <Head title="Vendors" />
             <Heading
-                title={isAdmin ? 'Recommended vendors' : 'Vendors'}
+                title={isAdmin ? 'Verified vendors' : 'Vendors'}
                 description={
                     isAdmin
-                        ? 'Every new vendor account waits here. Check its menus, then approve the vendor. Users see the menus of approved vendors on every vendor need.'
-                        : 'Recommended by the admin, with ratings from other committees for each menu. To rate a vendor you chose, open History.'
+                        ? 'Every new vendor account waits here. Check its menus, then verify the vendor. Users see the menus of verified vendors on every vendor need.'
+                        : 'Every vendor here is verified by the admin, with ratings from other committees for each menu. To rate a vendor you chose, open History.'
                 }
             />
             <div className="flex flex-col gap-4">
@@ -263,8 +236,8 @@ export default function VendorsIndex({ vendors, pendingVendors }: VendorsIndexPr
                         >
                             {(
                                 [
-                                    ['pending', `Waiting for approval (${pendingVendors.length})`],
-                                    ['recommended', `Recommended (${groups.length})`],
+                                    ['pending', `Waiting for verification (${pendingVendors.length})`],
+                                    ['verified', `Verified (${groups.length})`],
                                 ] as const
                             ).map(([value, label]) => (
                                 <button
@@ -292,29 +265,10 @@ export default function VendorsIndex({ vendors, pendingVendors }: VendorsIndexPr
                             className="pl-8"
                         />
                     </div>
-                    {tab === 'recommended' && <SortSelect value={sort} onChange={setSort} options={vendorSortOptions} />}
+                    {tab === 'verified' && <SortSelect value={sort} onChange={setSort} options={vendorSortOptions} />}
                 </div>
 
-                {tab === 'recommended' && categories.length > 2 && (
-                    <div className="flex flex-wrap gap-1.5" aria-label="Filter by category">
-                        {categories.map((name) => (
-                            <button
-                                key={name}
-                                type="button"
-                                onClick={() => setCategory(name)}
-                                aria-pressed={category === name}
-                                className={cn(
-                                    'min-h-9 cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-medium',
-                                    category === name
-                                        ? 'border-foreground bg-foreground text-background'
-                                        : 'border-foreground/15 bg-white/40 hover:bg-white/80 dark:border-white/10 dark:bg-white/5',
-                                )}
-                            >
-                                {name}
-                            </button>
-                        ))}
-                    </div>
-                )}
+                {tab === 'verified' && categories.length > 1 && <CategoryFilter categories={categories} value={category} onChange={setCategory} />}
 
                 {tab === 'pending' ? (
                     shownPending.length === 0 ? (
@@ -334,22 +288,19 @@ export default function VendorsIndex({ vendors, pendingVendors }: VendorsIndexPr
                                         id={key}
                                         name={vendor.name}
                                         details={`${vendor.email} · signed up ${vendor.registered_at} · ${menuCount(vendor.menus.length)}`}
+                                        links={<ContactLinks contact={vendor.contact} website={vendor.website} />}
                                         open={isOpen(key)}
                                         onOpenChange={(open) => toggle(key, open)}
                                         aside={
                                             <>
-                                                <Button size="sm" onClick={() => approve(vendor)} aria-label={`Approve ${vendor.name}`}>
-                                                    Approve vendor
+                                                <Button size="sm" onClick={() => approve(vendor)} aria-label={`Verify ${vendor.name}`}>
+                                                    Verify vendor
                                                 </Button>
                                                 <VendorRejectDialog vendorId={vendor.id} vendorName={vendor.name} />
                                             </>
                                         }
                                     >
-                                        <MenuList
-                                            menus={vendor.menus}
-                                            empty="No menus yet. You can wait until the vendor adds some."
-                                            footer={(menu) => <Links contact={menu.contact} website={menu.website} />}
-                                        />
+                                        <MenuList menus={vendor.menus} empty="No menus yet. You can wait until the vendor adds some." />
                                     </VendorCard>
                                 );
                             })}
@@ -358,14 +309,15 @@ export default function VendorsIndex({ vendors, pendingVendors }: VendorsIndexPr
                 ) : shownVendors.length === 0 ? (
                     groups.length === 0 ? (
                         <div className="sheet rounded-2xl px-6 py-10">
-                            <p className="font-display text-xl font-semibold">No recommended vendors yet</p>
+                            <p className="font-display text-xl font-semibold">No verified vendors yet</p>
                             {isAdmin ? (
                                 <p className="text-muted-foreground mt-1 max-w-md text-sm">
-                                    When a vendor signs up, it waits under Waiting for approval. Each vendor you approve shows up here with its menus.
+                                    When a vendor signs up, it waits under Waiting for verification. Each vendor you verify shows up here with its
+                                    menus.
                                 </p>
                             ) : (
                                 <p className="text-muted-foreground mt-1 max-w-md text-sm">
-                                    The admin has not recommended any vendor yet. To find vendors now, open a vendor need in{' '}
+                                    The admin has not verified any vendor yet. To find vendors now, open a vendor need in{' '}
                                     <Link href={route('events.index')} className="text-foreground font-medium underline underline-offset-4">
                                         your events
                                     </Link>{' '}
@@ -391,7 +343,7 @@ export default function VendorsIndex({ vendors, pendingVendors }: VendorsIndexPr
                                 ]
                                     .filter(Boolean)
                                     .join(' · ')}
-                                links={<Links contact={vendor.contact} website={vendor.website} />}
+                                links={<ContactLinks contact={vendor.contact} website={vendor.website} />}
                                 aside={<RatingSummary rating={vendor.rating} count={vendor.reviews_count} />}
                                 open={isOpen(vendor.key)}
                                 onOpenChange={(open) => toggle(vendor.key, open)}

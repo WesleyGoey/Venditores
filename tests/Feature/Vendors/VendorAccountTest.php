@@ -28,6 +28,7 @@ describe('signing up', function () {
 
         $this->post('/register', [
             'company_name' => 'Dapur Nusantara',
+            'vendor_contact' => '0812-0000-0001',
             'name' => 'Sari Wulandari',
             'email' => 'dapur@example.com',
             'password' => 'password',
@@ -81,6 +82,40 @@ describe('signing up', function () {
             ->displayName()->toBe('Committee Member');
     });
 
+    test('a vendor gives its contact once when it signs up, and a regular account never keeps one', function () {
+        Http::preventStrayRequests();
+        Http::fake(['supabase.test/auth/v1/signup*' => Http::response(['id' => '7f0c3a4e-1111-4b2c-9d3e-5f6a7b8c9d0e'])]);
+        $vendor = fn (array $fields): array => [
+            'company_name' => 'Dapur Nusantara',
+            'name' => 'Sari Wulandari',
+            'email' => 'dapur@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+            'account_type' => 'vendor',
+            ...$fields,
+        ];
+
+        $this->post('/register', $vendor(['vendor_website' => 'not a link']))->assertSessionHasErrors(['vendor_contact', 'vendor_website']);
+        $this->assertGuest();
+
+        $this->post('/register', $vendor(['vendor_contact' => '0812-0000-0001', 'vendor_website' => 'https://instagram.com/dapur']));
+
+        expect(User::where('email', 'dapur@example.com')->sole())
+            ->vendor_contact->toBe('0812-0000-0001')
+            ->vendor_website->toBe('https://instagram.com/dapur');
+
+        auth()->logout();
+        $this->post('/register', [
+            'vendor_contact' => '0812-9999',
+            'name' => 'Committee Member',
+            'email' => 'member@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ]);
+
+        expect(User::where('email', 'member@example.com')->sole()->vendor_contact)->toBeNull();
+    });
+
     test('an unknown account type is rejected', function () {
         $this->post('/register', [
             'name' => 'Someone',
@@ -99,6 +134,7 @@ describe('listing a vendor', function () use ($listing) {
 
         $this->post('/register', [
             'company_name' => 'Dapur Nusantara',
+            'vendor_contact' => '0812-0000-0001',
             'name' => 'Sari Wulandari',
             'email' => 'dapur@example.com',
             'password' => 'password',
@@ -420,5 +456,109 @@ describe('telling vendors apart', function () {
                 ->where('vendors.0.reviews_count', 0)
                 ->where('vendors.0.rating', null)
                 ->where('vendors.0.reviews', []));
+    });
+});
+
+describe('contact on the vendor account', function () use ($listing) {
+    test('every menu of a vendor account shows the account contact, and a menu the admin added keeps its own', function () {
+        $owner = User::factory()->vendor()->create(['vendor_contact' => '0812-1111', 'vendor_website' => 'https://instagram.com/dapur']);
+        RecommendedVendor::factory()->count(2)->create(['user_id' => $owner->id, 'contact' => 'old menu contact', 'website' => null]);
+        RecommendedVendor::factory()->create(['contact' => '0813-2222', 'website' => 'https://hall.example.com']);
+        $need = VendorNeed::factory()->create();
+
+        $contacts = fn ($vendors): array => collect($vendors)->map(fn ($menu): array => [$menu['contact'], $menu['website']])->sort()->values()->all();
+        $expected = [['0812-1111', 'https://instagram.com/dapur'], ['0812-1111', 'https://instagram.com/dapur'], ['0813-2222', 'https://hall.example.com']];
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('vendors.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('vendors', fn ($vendors) => $contacts($vendors) === $expected));
+
+        $this->actingAs($need->event->user)
+            ->get(route('events.vendor-needs.show', [$need->event, $need]))
+            ->assertInertia(fn (Assert $page) => $page->where('recommendedVendors', fn ($vendors) => $contacts($vendors) === $expected));
+    });
+
+    test('the admin sees how to reach a vendor that waits for verification', function () {
+        User::factory()->pendingVendor()->create(['vendor_contact' => '0812-1111', 'vendor_website' => 'https://instagram.com/dapur']);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->get(route('vendors.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('pendingVendors.0.contact', '0812-1111')
+                ->where('pendingVendors.0.website', 'https://instagram.com/dapur'));
+    });
+
+    test('a vendor menu does not take a contact of its own', function () use ($listing) {
+        $owner = User::factory()->vendor()->create(['vendor_contact' => '0812-1111']);
+
+        $this->actingAs($owner)->post(route('my-vendors.store'), $listing(['contact' => 'menu contact', 'website' => 'https://menu.example.com']));
+
+        $menu = RecommendedVendor::sole();
+        expect($menu)
+            ->contact->toBeNull()
+            ->website->toBeNull()
+            ->and($menu->listing()['contact'])->toBe('0812-1111');
+    });
+
+    test('the admin editing a vendor account menu leaves the contact to the account', function () use ($listing) {
+        $menu = RecommendedVendor::factory()->create(['user_id' => User::factory()->vendor(), 'contact' => null]);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->patch(route('vendors.update', $menu), $listing(['name' => 'Renamed', 'contact' => 'admin typed']))
+            ->assertRedirect();
+
+        expect($menu->refresh())
+            ->name->toBe('Renamed')
+            ->contact->toBeNull();
+    });
+});
+
+describe('menu order', function () use ($listing) {
+    test('a vendor puts its menus in order, and committees see that order', function () {
+        $owner = User::factory()->vendor()->create();
+        [$first, $second, $third] = collect(['Nasi Box', 'Snack Box', 'Tumpeng'])
+            ->map(fn (string $name, int $position) => RecommendedVendor::factory()->create(['user_id' => $owner->id, 'name' => $name, 'position' => $position]))
+            ->all();
+
+        $this->actingAs($owner)
+            ->put(route('my-vendors.reorder'), ['ids' => [$third->id, $first->id, $second->id]])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($owner)
+            ->get(route('vendors.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('vendors', fn ($vendors) => collect($vendors)->pluck('name')->all() === ['Tumpeng', 'Nasi Box', 'Snack Box']));
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('vendors.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('vendors', fn ($vendors) => collect($vendors)->pluck('name')->all() === ['Tumpeng', 'Nasi Box', 'Snack Box']));
+    });
+
+    test('a new menu goes to the end of the list', function () use ($listing) {
+        $owner = User::factory()->vendor()->create();
+        RecommendedVendor::factory()->create(['user_id' => $owner->id, 'position' => 4]);
+
+        $this->actingAs($owner)->post(route('my-vendors.store'), $listing(['name' => 'Newest']));
+
+        expect(RecommendedVendor::where('name', 'Newest')->sole()->position)->toBe(5);
+    });
+
+    test('the order must hold every menu of the account once, and only its own', function () {
+        $owner = User::factory()->vendor()->create();
+        $mine = RecommendedVendor::factory()->count(2)->create(['user_id' => $owner->id]);
+        $other = RecommendedVendor::factory()->create(['position' => 7]);
+
+        $this->actingAs($owner)->put(route('my-vendors.reorder'), ['ids' => [$mine[0]->id]])->assertSessionHasErrors('ids');
+        $this->actingAs($owner)->put(route('my-vendors.reorder'), ['ids' => [$mine[0]->id, $other->id]])->assertSessionHasErrors('ids.1');
+        $this->actingAs($owner)->put(route('my-vendors.reorder'), ['ids' => [$mine[0]->id, $mine[0]->id]])->assertSessionHasErrors('ids.0');
+
+        expect($other->refresh()->position)->toBe(7);
+    });
+
+    test('only vendor accounts order menus', function () {
+        $menu = RecommendedVendor::factory()->create();
+
+        $this->actingAs(User::factory()->create())->put(route('my-vendors.reorder'), ['ids' => [$menu->id]])->assertForbidden();
+        $this->actingAs(User::factory()->admin()->create())->put(route('my-vendors.reorder'), ['ids' => [$menu->id]])->assertForbidden();
     });
 });

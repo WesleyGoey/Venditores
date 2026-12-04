@@ -1,19 +1,20 @@
+import CategoryFilter, { ALL_CATEGORIES } from '@/components/category-filter';
 import QuoteFormDialog from '@/components/quote-form-dialog';
 import SortSelect from '@/components/sort-select';
 import { RatingSummary } from '@/components/star-rating';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { ContactLinks } from '@/components/vendor-menu';
 import VendorMenuDialog from '@/components/vendor-menu-dialog';
 import { formatDate, formatRupiah } from '@/lib/format';
 import { matchesSearch } from '@/lib/search';
-import { linkLabel } from '@/lib/social';
 import { cn } from '@/lib/utils';
 import { groupMenus } from '@/lib/vendor-groups';
 import { sortVendors, vendorSortOptions, type VendorSort } from '@/lib/vendor-sort';
-import { type RecommendedVendor, type UsedVendor } from '@/types';
-import { Link } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight, ExternalLink, ListChecks, Plus, Search, SearchX } from 'lucide-react';
+import { type RecommendedVendor, type SharedData, type UsedVendor } from '@/types';
+import { Link, usePage } from '@inertiajs/react';
+import { ChevronLeft, ChevronRight, ListChecks, Plus, Search, SearchX } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 interface VendorPickerProps {
@@ -26,9 +27,9 @@ interface VendorPickerProps {
     used: UsedVendor[];
 }
 
-type Tab = 'recommended' | 'history';
+type Tab = 'verified' | 'history';
 
-/** Only two filters: the need's own and related categories, or everything else. */
+/** Two filters: the need's own and related categories, or every other category, which can be narrowed to one. */
 type Filter = 'same' | 'other';
 
 /** Vendors per page, two rows of the two-column grid. */
@@ -99,37 +100,55 @@ function VendorCard({ name, owner, category, rating, text, priceLabel, price, li
     );
 }
 
-/** Pick a vendor the admin recommends, or one you used before, and add it as a quote. */
+/** Pick a vendor the admin verified, or one you used before, and add it as a quote. */
 export default function VendorPicker({ eventId, vendorNeedId, needCategory, relatedCategories, recommended, used }: VendorPickerProps) {
-    const [tab, setTab] = useState<Tab>('recommended');
+    const { vendorCategories } = usePage<SharedData>().props;
+    const [tab, setTab] = useState<Tab>('verified');
     const [filter, setFilter] = useState<Filter>('same');
+    const [otherCategory, setOtherCategory] = useState(ALL_CATEGORIES);
     const [page, setPage] = useState(1);
     const [query, setQuery] = useState('');
     const [recommendedSort, setRecommendedSort] = useState<VendorSort>('rating_desc');
     const [usedOrder, setUsedOrder] = useState<UsedSort>('recent');
 
-    const keep = (vendor: { matches_need?: boolean }) => isSame(vendor) === (filter === 'same');
     const vendors = groupMenus(recommended);
+    const otherVendors = vendors.filter((vendor) => !isSame(vendor));
+    const otherUsed = used.filter((vendor) => !isSame(vendor));
+    // On Other, a vendor can be narrowed to one of the categories it offers.
+    const inOtherCategory = (categories: string[]) => filter === 'same' || otherCategory === ALL_CATEGORIES || categories.includes(otherCategory);
+    const keep = (vendor: { matches_need?: boolean }, categories: string[]) => isSame(vendor) === (filter === 'same') && inOtherCategory(categories);
 
     const shownRecommended = sortVendors(
         vendors.filter(
             (vendor) =>
-                keep(vendor) &&
+                keep(vendor, vendor.categories) &&
                 (matchesSearch(query, vendor.name) || vendor.menus.some((menu) => matchesSearch(query, menu.name, menu.description, menu.category))),
         ),
         recommendedSort,
     );
     const shownUsed = sortUsed(
-        used.filter((vendor) => keep(vendor) && matchesSearch(query, vendor.name, vendor.owner, vendor.category, vendor.event)),
+        used.filter((vendor) => keep(vendor, [vendor.category]) && matchesSearch(query, vendor.name, vendor.owner, vendor.category, vendor.event)),
         usedOrder,
     );
-    const total = tab === 'recommended' ? shownRecommended.length : shownUsed.length;
+    const total = tab === 'verified' ? shownRecommended.length : shownUsed.length;
     const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     const current = Math.min(page, pages);
     const slice = <T,>(items: T[]) => items.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
 
     const count = (items: { matches_need?: boolean }[], want: Filter) => items.filter((item) => isSame(item) === (want === 'same')).length;
-    const tabItems = tab === 'recommended' ? vendors : used;
+    const tabItems = tab === 'verified' ? vendors : used;
+
+    // The other categories on this tab, in the app's category order, with how many vendors offer each.
+    const otherCounts: Record<string, number> = { [ALL_CATEGORIES]: tab === 'verified' ? otherVendors.length : otherUsed.length };
+    for (const categories of tab === 'verified' ? otherVendors.map((vendor) => vendor.categories) : otherUsed.map((vendor) => [vendor.category])) {
+        for (const name of new Set(categories)) {
+            otherCounts[name] = (otherCounts[name] ?? 0) + 1;
+        }
+    }
+    const otherCategories = [
+        ...vendorCategories.filter((name) => name in otherCounts),
+        ...Object.keys(otherCounts).filter((name) => name !== ALL_CATEGORIES && !vendorCategories.includes(name)),
+    ];
 
     const change = (next: () => void) => {
         next();
@@ -151,7 +170,7 @@ export default function VendorPicker({ eventId, vendorNeedId, needCategory, rela
                 >
                     {(
                         [
-                            ['recommended', 'Recommended', vendors.length],
+                            ['verified', 'Verified', vendors.length],
                             ['history', 'History', used.length],
                         ] as const
                     ).map(([value, label, n]) => (
@@ -160,7 +179,12 @@ export default function VendorPicker({ eventId, vendorNeedId, needCategory, rela
                             type="button"
                             role="tab"
                             aria-selected={tab === value}
-                            onClick={() => change(() => setTab(value))}
+                            onClick={() =>
+                                change(() => {
+                                    setTab(value);
+                                    setOtherCategory(ALL_CATEGORIES);
+                                })
+                            }
                             className={cn(
                                 'rounded-lg px-3 py-1.5 font-medium transition-colors',
                                 tab === value ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground',
@@ -182,7 +206,12 @@ export default function VendorPicker({ eventId, vendorNeedId, needCategory, rela
                         <button
                             key={value}
                             type="button"
-                            onClick={() => change(() => setFilter(value))}
+                            onClick={() =>
+                                change(() => {
+                                    setFilter(value);
+                                    setOtherCategory(ALL_CATEGORIES);
+                                })
+                            }
                             aria-pressed={filter === value}
                             className={cn(
                                 'min-h-9 cursor-pointer rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors',
@@ -197,6 +226,16 @@ export default function VendorPicker({ eventId, vendorNeedId, needCategory, rela
                     {filter === 'same' && <span className="text-muted-foreground text-xs">{sameLabel}</span>}
                 </div>
 
+                {filter === 'other' && otherCategories.length > 0 && (
+                    <CategoryFilter
+                        categories={otherCategories}
+                        value={otherCategory}
+                        onChange={(value) => change(() => setOtherCategory(value))}
+                        counts={otherCounts}
+                        label="Narrow other vendors to one category"
+                    />
+                )}
+
                 <div className="flex flex-col gap-2 sm:flex-row">
                     <div className="relative flex-1">
                         <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
@@ -208,7 +247,7 @@ export default function VendorPicker({ eventId, vendorNeedId, needCategory, rela
                             aria-label="Search vendors"
                         />
                     </div>
-                    {tab === 'recommended' ? (
+                    {tab === 'verified' ? (
                         <SortSelect
                             value={recommendedSort}
                             onChange={(value) => change(() => setRecommendedSort(value))}
@@ -223,10 +262,12 @@ export default function VendorPicker({ eventId, vendorNeedId, needCategory, rela
                     <div className="text-muted-foreground flex flex-col items-center gap-2 rounded-xl border border-dashed border-black/10 px-4 py-10 text-center text-sm dark:border-white/15">
                         <SearchX className="size-6 opacity-60" />
                         <p className="max-w-sm">
-                            {tab === 'recommended'
+                            {tab === 'verified'
                                 ? query
                                     ? 'Nothing matches your search.'
-                                    : 'No recommended vendors here yet. Try the Other filter.'
+                                    : filter === 'same'
+                                      ? 'No verified vendors in this category yet. Try the Other filter.'
+                                      : 'No verified vendors in other categories yet.'
                                 : query
                                   ? 'Nothing matches your search.'
                                   : 'No vendors used before. Vendors you choose in an event show up here.'}
@@ -234,7 +275,7 @@ export default function VendorPicker({ eventId, vendorNeedId, needCategory, rela
                     </div>
                 ) : (
                     <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                        {tab === 'recommended'
+                        {tab === 'verified'
                             ? slice(shownRecommended).map((vendor) => (
                                   <VendorCard
                                       key={vendor.key}
@@ -244,29 +285,13 @@ export default function VendorPicker({ eventId, vendorNeedId, needCategory, rela
                                       text={`${vendor.menus.length} ${vendor.menus.length === 1 ? 'menu' : 'menus'}: ${vendor.menus.map((menu) => menu.name).join(', ')}`}
                                       priceLabel="From"
                                       price={vendor.price_estimate}
-                                      links={
-                                          (vendor.contact || vendor.website) && (
-                                              <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                                                  {vendor.contact && <span>{vendor.contact}</span>}
-                                                  {vendor.website && (
-                                                      <a
-                                                          href={vendor.website}
-                                                          target="_blank"
-                                                          rel="noreferrer noopener"
-                                                          className="text-primary inline-flex items-center gap-1 hover:underline"
-                                                      >
-                                                          <ExternalLink className="size-3" />
-                                                          {linkLabel(vendor.website)}
-                                                      </a>
-                                                  )}
-                                              </div>
-                                          )
-                                      }
+                                      links={<ContactLinks contact={vendor.contact} website={vendor.website} />}
                                       action={
                                           <VendorMenuDialog
                                               eventId={eventId}
                                               vendorNeedId={vendorNeedId}
                                               vendor={vendor}
+                                              initialCategory={filter === 'other' ? otherCategory : ALL_CATEGORIES}
                                               trigger={
                                                   <Button size="sm" className="shrink-0">
                                                       <ListChecks className="size-4" />

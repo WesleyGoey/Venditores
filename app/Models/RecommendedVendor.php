@@ -29,10 +29,18 @@ class RecommendedVendor extends Model
         'unit',
     ];
 
+    /**
+     * The menu fields everyone sees, next to the contact and link from listing().
+     *
+     * @var list<string>
+     */
+    public const LISTING_FIELDS = ['id', 'name', 'category', 'description', 'price_estimate', 'unit'];
+
     protected function casts(): array
     {
         return [
             'price_estimate' => 'integer',
+            'position' => 'integer',
             'status' => VendorStatus::class,
         ];
     }
@@ -54,6 +62,29 @@ class RecommendedVendor extends Model
             ->where(fn (Builder $owned) => $owned
                 ->whereNull('user_id')
                 ->orWhereHas('owner', fn (Builder $owner) => $owner->where('vendor_status', VendorStatus::Approved->value)));
+    }
+
+    /**
+     * The menu as committees see it. A vendor account gives its contact and link once, so every menu it lists shares them;
+     * a menu the admin added keeps its own. Load the owner first to avoid one query per menu.
+     *
+     * @return array{id: int, name: string, category: string, description: ?string, price_estimate: ?int, unit: ?string, contact: ?string, website: ?string}
+     */
+    public function listing(): array
+    {
+        return [
+            ...$this->only(self::LISTING_FIELDS),
+            'contact' => $this->user_id !== null ? $this->owner?->vendor_contact : $this->contact,
+            'website' => $this->user_id !== null ? $this->owner?->vendor_website : $this->website,
+        ];
+    }
+
+    /**
+     * Menus in the order their vendor put them in.
+     */
+    public function scopeInVendorOrder(Builder $query): void
+    {
+        $query->orderBy('position')->orderBy('id');
     }
 
     public function reviews(): HasMany

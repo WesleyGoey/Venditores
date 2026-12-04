@@ -18,6 +18,9 @@ export interface User {
     name: string;
     /** Only vendor accounts have one. It is the name others see. */
     company_name: string | null;
+    /** Vendor accounts give how to reach them once; every menu they list shows it. */
+    vendor_contact?: string | null;
+    vendor_website?: string | null;
     email: string;
     avatar?: string;
     is_admin: boolean;

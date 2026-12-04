@@ -38,12 +38,14 @@ export default function VendorRejectDialog({ vendorId, vendorName }: { vendorId:
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>Reject {vendorName}</DialogTitle>
-                    <DialogDescription>The vendor sees your note on its menu page. Once it changes its menus, it comes back here.</DialogDescription>
+                    <DialogDescription>
+                        The vendor sees your note on its offerings page. Once it changes its menus, it comes back here.
+                    </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={submit} className="space-y-4">
                     <div className="grid gap-2">
                         <Label htmlFor={`reject-note-${vendorId}`} required>
-                            Why is it not approved?
+                            Why is it not verified?
                         </Label>
                         <Textarea
                             id={`reject-note-${vendorId}`}

@@ -530,12 +530,12 @@ function HowItWorks() {
                     </span>
                     <h3 className="mt-6 text-2xl font-bold tracking-tight">Choose your vendors</h3>
                     <p className="text-foreground/75 mt-2 max-w-sm text-sm leading-relaxed">
-                        Pick from admin recommendations with reviews, reuse vendors from past events, or search the web without leaving the page.
+                        Pick from admin-verified vendors with reviews, reuse vendors from past events, or search the web without leaving the page.
                     </p>
                     <div className="mt-6 flex flex-wrap gap-2 text-xs font-medium">
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/60 px-3 py-1.5">
                             <Star className="text-primary size-3.5 fill-current" />
-                            Admin picks
+                            Verified vendors
                         </span>
                         <span className="rounded-full border border-white/80 bg-white/60 px-3 py-1.5">Your history</span>
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/60 px-3 py-1.5">

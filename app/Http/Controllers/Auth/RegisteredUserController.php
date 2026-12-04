@@ -34,11 +34,14 @@ class RegisteredUserController extends Controller
     {
         $request->validate([
             'company_name' => ['nullable', 'required_if:account_type,vendor', 'string', 'max:255'],
+            // A vendor gives how to reach it once, here, and every menu it lists shows it.
+            'vendor_contact' => ['nullable', 'required_if:account_type,vendor', 'string', 'max:255'],
+            'vendor_website' => ['nullable', 'url:http,https', 'max:255'],
             'name' => 'required|string|max:255',
             'email' => 'required|string|lowercase|email|max:255|unique:'.User::class,
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
             'account_type' => ['nullable', 'in:user,vendor'],
-        ], attributes: ['company_name' => 'vendor name']);
+        ], attributes: ['company_name' => 'vendor name', 'vendor_contact' => 'contact', 'vendor_website' => 'social media or website']);
 
         // Supabase stores the real password and emails the confirmation link.
         $supabaseId = $supabase->signUp($request->email, $request->password, $request->name);
@@ -48,6 +51,8 @@ class RegisteredUserController extends Controller
         $user = User::create([
             'name' => $request->name,
             'company_name' => $isVendor ? $request->company_name : null,
+            'vendor_contact' => $isVendor ? $request->vendor_contact : null,
+            'vendor_website' => $isVendor ? $request->vendor_website : null,
             'email' => $request->email,
             'password' => Str::random(40),
         ]);

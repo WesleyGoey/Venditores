@@ -54,18 +54,40 @@ test('only a vendor account has a company name, and it cannot be emptied', funct
     $user = User::factory()->create();
 
     $this->actingAs($vendor)
-        ->patch('/settings/profile', ['company_name' => 'Dapur Baru', 'name' => $vendor->name, 'email' => $vendor->email])
+        ->patch('/settings/profile', ['company_name' => 'Dapur Baru', 'vendor_contact' => '0812', 'name' => $vendor->name, 'email' => $vendor->email])
         ->assertSessionHasNoErrors();
     expect($vendor->refresh()->company_name)->toBe('Dapur Baru');
 
     $this->actingAs($vendor)
-        ->patch('/settings/profile', ['company_name' => '', 'name' => $vendor->name, 'email' => $vendor->email])
+        ->patch('/settings/profile', ['company_name' => '', 'vendor_contact' => '0812', 'name' => $vendor->name, 'email' => $vendor->email])
         ->assertSessionHasErrors('company_name');
 
     $this->actingAs($user)
         ->patch('/settings/profile', ['company_name' => 'Not A Company', 'name' => $user->name, 'email' => $user->email])
         ->assertSessionHasErrors('company_name');
     expect($user->refresh()->company_name)->toBeNull();
+});
+
+test('a vendor account keeps its contact and link in its profile, and a regular account has none', function () {
+    $vendor = User::factory()->vendor()->create();
+    $user = User::factory()->create();
+    $profile = fn (User $account, array $fields): array => ['name' => $account->name, 'email' => $account->email, ...$fields];
+
+    $this->actingAs($vendor)
+        ->patch('/settings/profile', $profile($vendor, ['company_name' => 'Dapur', 'vendor_contact' => '0812-1111', 'vendor_website' => 'https://instagram.com/dapur']))
+        ->assertSessionHasNoErrors();
+    expect($vendor->refresh())
+        ->vendor_contact->toBe('0812-1111')
+        ->vendor_website->toBe('https://instagram.com/dapur');
+
+    $this->actingAs($vendor)
+        ->patch('/settings/profile', $profile($vendor, ['company_name' => 'Dapur', 'vendor_contact' => '', 'vendor_website' => 'javascript:alert(1)']))
+        ->assertSessionHasErrors(['vendor_contact', 'vendor_website']);
+
+    $this->actingAs($user)
+        ->patch('/settings/profile', $profile($user, ['vendor_contact' => '0812']))
+        ->assertSessionHasErrors('vendor_contact');
+    expect($user->refresh()->vendor_contact)->toBeNull();
 });
 
 test('a new email is sent to Supabase and only changes after confirmation', function () {

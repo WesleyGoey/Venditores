@@ -43,14 +43,13 @@ class VendorNeedController extends Controller
             'vendorNeed' => $vendorNeed,
             'recommendedVendors' => RecommendedVendor::query()
                 ->approved()
-                ->with('owner:id,name,company_name')
+                ->with('owner:id,name,company_name,vendor_contact,vendor_website')
                 ->withAvg('reviews', 'rating')
                 ->withCount('reviews')
-                ->orderByRaw('lower(category)')
-                ->orderBy('name')
+                ->inVendorOrder()
                 ->get()
                 ->map(fn (RecommendedVendor $vendor): array => [
-                    ...$vendor->only(['id', 'name', 'category', 'description', 'contact', 'website', 'price_estimate', 'unit']),
+                    ...$vendor->listing(),
                     'owner' => $vendor->owner?->displayName(),
                     'owner_id' => $vendor->user_id,
                     'rating' => $vendor->reviews_avg_rating !== null ? round((float) $vendor->reviews_avg_rating, 1) : null,

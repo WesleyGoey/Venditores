@@ -19,7 +19,13 @@ export default function Profile({ mustVerifyEmail, status }: { mustVerifyEmail: 
         name: auth.user.name,
         email: auth.user.email,
         // Only vendor accounts have a company; the server refuses it from anyone else.
-        ...(auth.user.is_vendor ? { company_name: auth.user.company_name ?? '' } : {}),
+        ...(auth.user.is_vendor
+            ? {
+                  company_name: auth.user.company_name ?? '',
+                  vendor_contact: auth.user.vendor_contact ?? '',
+                  vendor_website: auth.user.vendor_website ?? '',
+              }
+            : {}),
     });
 
     const submit: FormEventHandler = (e) => {
@@ -59,6 +65,40 @@ export default function Profile({ mustVerifyEmail, status }: { mustVerifyEmail: 
                                     placeholder="The name committees will see"
                                 />
                                 <InputError className="mt-2" message={errors.company_name} />
+                            </div>
+                        )}
+
+                        {auth.user.is_vendor && (
+                            <div className="grid gap-6 sm:grid-cols-2">
+                                <div className="grid content-start gap-2">
+                                    <Label htmlFor="vendor_contact" required>
+                                        Contact
+                                    </Label>
+                                    <Input
+                                        id="vendor_contact"
+                                        className="mt-1 block w-full"
+                                        value={data.vendor_contact ?? ''}
+                                        onChange={(e) => setData('vendor_contact', e.target.value)}
+                                        required
+                                        autoComplete="tel"
+                                        placeholder="Phone or WhatsApp number"
+                                    />
+                                    <InputError className="mt-2" message={errors.vendor_contact} />
+                                </div>
+                                <div className="grid content-start gap-2">
+                                    <Label htmlFor="vendor_website">Social media or website</Label>
+                                    <Input
+                                        id="vendor_website"
+                                        type="url"
+                                        className="mt-1 block w-full"
+                                        value={data.vendor_website ?? ''}
+                                        onChange={(e) => setData('vendor_website', e.target.value)}
+                                        autoComplete="url"
+                                        placeholder="https://instagram.com/yourvendor"
+                                    />
+                                    <InputError className="mt-2" message={errors.vendor_website} />
+                                </div>
+                                <p className="text-muted-foreground -mt-3 text-xs sm:col-span-2">Committees see these on every menu you list.</p>
                             </div>
                         )}
 

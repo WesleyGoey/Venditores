@@ -8,7 +8,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 #[Signature('user:make-admin {email : Email of an existing user}')]
-#[Description('Give a user admin rights so they can manage recommended vendors')]
+#[Description('Give a user admin rights so they can verify vendors')]
 class MakeAdmin extends Command
 {
     public function handle(): int

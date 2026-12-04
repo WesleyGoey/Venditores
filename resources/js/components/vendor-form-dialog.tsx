@@ -21,13 +21,15 @@ type VendorFormData = {
 };
 
 /**
- * Edit a menu of a recommended vendor (the admin), or add and edit a menu (mine: a vendor account).
- * Only vendor accounts add new ones.
+ * Edit a menu of a verified vendor (the admin), or add and edit a menu (mine: a vendor account).
+ * Only vendor accounts add new ones. A vendor account's contact and link belong to the account, so only menus the
+ * admin added itself have them here.
  */
 export default function VendorFormDialog({ vendor, mine = false, trigger }: { vendor?: RecommendedVendor; mine?: boolean; trigger: ReactNode }) {
     const { vendorCategories } = usePage<SharedData>().props;
     const [open, setOpen] = useState(false);
     const isEditing = vendor !== undefined;
+    const hasOwnContact = !mine && vendor?.owner_id == null;
 
     const { data, setData, post, patch, processing, errors, reset, clearErrors, setError } = useForm<VendorFormData>({
         name: vendor?.name ?? '',
@@ -81,7 +83,7 @@ export default function VendorFormDialog({ vendor, mine = false, trigger }: { ve
                     <DialogTitle>{mine ? (isEditing ? 'Edit menu' : 'Add menu') : 'Edit menu'}</DialogTitle>
                     <DialogDescription>
                         {mine
-                            ? 'Once the admin approves your account, committees see it on vendor needs with the same category.'
+                            ? 'Once the admin verifies your account, committees see it on vendor needs with the same category.'
                             : 'Users see it on vendor needs with the same category.'}
                     </DialogDescription>
                 </DialogHeader>
@@ -129,29 +131,31 @@ export default function VendorFormDialog({ vendor, mine = false, trigger }: { ve
                         />
                         <InputError message={errors.description} />
                     </div>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="grid content-start gap-2">
-                            <Label htmlFor="vendor-contact">Contact</Label>
-                            <Input
-                                id="vendor-contact"
-                                value={data.contact}
-                                onChange={(e) => setData('contact', e.target.value)}
-                                placeholder="Phone or email"
-                            />
-                            <InputError message={errors.contact} />
+                    {hasOwnContact && (
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <div className="grid content-start gap-2">
+                                <Label htmlFor="vendor-contact">Contact</Label>
+                                <Input
+                                    id="vendor-contact"
+                                    value={data.contact}
+                                    onChange={(e) => setData('contact', e.target.value)}
+                                    placeholder="Phone or email"
+                                />
+                                <InputError message={errors.contact} />
+                            </div>
+                            <div className="grid content-start gap-2">
+                                <Label htmlFor="vendor-website">Social media or website</Label>
+                                <Input
+                                    id="vendor-website"
+                                    type="url"
+                                    value={data.website}
+                                    onChange={(e) => setData('website', e.target.value)}
+                                    placeholder="https://instagram.com/vendor"
+                                />
+                                <InputError message={errors.website} />
+                            </div>
                         </div>
-                        <div className="grid content-start gap-2">
-                            <Label htmlFor="vendor-website">Social media or website</Label>
-                            <Input
-                                id="vendor-website"
-                                type="url"
-                                value={data.website}
-                                onChange={(e) => setData('website', e.target.value)}
-                                placeholder="https://instagram.com/vendor"
-                            />
-                            <InputError message={errors.website} />
-                        </div>
-                    </div>
+                    )}
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div className="grid content-start gap-2">
                             <Label htmlFor="vendor-price">Price per unit (Rp)</Label>

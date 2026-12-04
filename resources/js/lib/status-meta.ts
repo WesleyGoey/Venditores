@@ -31,9 +31,9 @@ export const quoteMeta: Record<QuoteStatus, StatusMeta> = {
 
 /** A vendor a vendor account listed, as the owner sees it. */
 export const vendorMeta: Record<VendorStatus, StatusMeta> = {
-    pending: { label: 'Waiting for approval', description: 'The admin has not decided yet. Users do not see it.', mark: 'ring' },
-    approved: { label: 'Approved', description: 'Users see it as a recommended vendor.', mark: 'check' },
-    rejected: { label: 'Not approved', description: 'Read the admin note, change the vendor and save to ask again.', mark: 'cross' },
+    pending: { label: 'Waiting for verification', description: 'The admin has not decided yet. Users do not see it.', mark: 'ring' },
+    approved: { label: 'Verified', description: 'Users see it as a verified vendor.', mark: 'check' },
+    rejected: { label: 'Not verified', description: 'Read the admin note, change the vendor and save to ask again.', mark: 'cross' },
 };
 
 export const eventMeta: Record<EventStatus, StatusMeta> = {

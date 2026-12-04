@@ -30,9 +30,9 @@ interface ReadMenu {
 
 /**
  * A vendor uploads its menu or price list, Gemini reads it into menus, and the vendor checks them before saving.
- * The contact and link are the same for every menu of one vendor, so they are asked once.
+ * The contact and link come from the vendor account, so the menus do not ask for them.
  */
-export default function MenuUploadDialog({ contact, website, trigger }: { contact: string; website: string; trigger: ReactNode }) {
+export default function MenuUploadDialog({ trigger }: { trigger: ReactNode }) {
     const { vendorCategories } = usePage<SharedData>().props;
     const [open, setOpen] = useState(false);
     const [reading, setReading] = useState(false);
@@ -40,7 +40,6 @@ export default function MenuUploadDialog({ contact, website, trigger }: { contac
     const [message, setMessage] = useState<string | null>(null);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [rows, setRows] = useState<MenuRow[]>([]);
-    const [shared, setShared] = useState({ contact, website });
 
     const kept = rows.filter((row) => row.keep);
 
@@ -111,8 +110,6 @@ export default function MenuUploadDialog({ contact, website, trigger }: { contac
                     description: row.description || null,
                     price_estimate: row.price_estimate === '' ? null : Number(row.price_estimate),
                     unit: row.unit || null,
-                    contact: shared.contact || null,
-                    website: shared.website || null,
                 })),
             },
             {
@@ -172,28 +169,6 @@ export default function MenuUploadDialog({ contact, website, trigger }: { contac
 
                 {rows.length > 0 && (
                     <>
-                        <div className="grid gap-4 sm:grid-cols-2">
-                            <div className="grid content-start gap-2">
-                                <Label htmlFor="menu-contact">Contact for every menu</Label>
-                                <Input
-                                    id="menu-contact"
-                                    value={shared.contact}
-                                    onChange={(e) => setShared({ ...shared, contact: e.target.value })}
-                                    placeholder="Phone or email"
-                                />
-                            </div>
-                            <div className="grid content-start gap-2">
-                                <Label htmlFor="menu-website">Social media or website</Label>
-                                <Input
-                                    id="menu-website"
-                                    type="url"
-                                    value={shared.website}
-                                    onChange={(e) => setShared({ ...shared, website: e.target.value })}
-                                    placeholder="https://instagram.com/vendor"
-                                />
-                            </div>
-                        </div>
-
                         <ul className="divide-foreground/10 border-foreground/10 divide-y border-y">
                             {rows.map((row, index) => (
                                 <li key={index} className={`grid grid-cols-[auto_minmax(0,1fr)] gap-3 py-3 ${row.keep ? '' : 'opacity-50'}`}>

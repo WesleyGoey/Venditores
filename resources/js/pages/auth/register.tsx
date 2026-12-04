@@ -13,6 +13,8 @@ import AuthLayout from '@/layouts/auth-layout';
 type RegisterForm = {
     account_type: 'user' | 'vendor';
     company_name: string;
+    vendor_contact: string;
+    vendor_website: string;
     name: string;
     email: string;
     password: string;
@@ -23,6 +25,8 @@ export default function Register() {
     const { data, setData, post, processing, errors, reset } = useForm<RegisterForm>({
         account_type: 'user',
         company_name: '',
+        vendor_contact: '',
+        vendor_website: '',
         name: '',
         email: '',
         password: '',
@@ -74,23 +78,60 @@ export default function Register() {
                     </fieldset>
 
                     {data.account_type === 'vendor' && (
-                        <div className="grid gap-2">
-                            <Label htmlFor="company_name" required>
-                                Vendor name
-                            </Label>
-                            <Input
-                                id="company_name"
-                                type="text"
-                                required
-                                tabIndex={1}
-                                autoComplete="organization"
-                                value={data.company_name}
-                                onChange={(e) => setData('company_name', e.target.value)}
-                                disabled={processing}
-                                placeholder="The name committees will see"
-                            />
-                            <InputError message={errors.company_name} />
-                        </div>
+                        <fieldset className="grid gap-4 rounded-xl border border-white/70 bg-white/35 p-4 dark:border-white/10 dark:bg-white/5">
+                            <legend className="sr-only">Vendor details</legend>
+                            <div className="grid gap-2">
+                                <Label htmlFor="company_name" required>
+                                    Vendor name
+                                </Label>
+                                <Input
+                                    id="company_name"
+                                    type="text"
+                                    required
+                                    tabIndex={1}
+                                    autoComplete="organization"
+                                    value={data.company_name}
+                                    onChange={(e) => setData('company_name', e.target.value)}
+                                    disabled={processing}
+                                    placeholder="The name committees will see"
+                                />
+                                <InputError message={errors.company_name} />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="vendor_contact" required>
+                                    Contact
+                                </Label>
+                                <Input
+                                    id="vendor_contact"
+                                    type="text"
+                                    required
+                                    tabIndex={1}
+                                    autoComplete="tel"
+                                    value={data.vendor_contact}
+                                    onChange={(e) => setData('vendor_contact', e.target.value)}
+                                    disabled={processing}
+                                    placeholder="Phone or WhatsApp number"
+                                />
+                                <InputError message={errors.vendor_contact} />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="vendor_website">Social media or website</Label>
+                                <Input
+                                    id="vendor_website"
+                                    type="url"
+                                    tabIndex={1}
+                                    autoComplete="url"
+                                    value={data.vendor_website}
+                                    onChange={(e) => setData('vendor_website', e.target.value)}
+                                    disabled={processing}
+                                    placeholder="https://instagram.com/yourvendor"
+                                />
+                                <InputError message={errors.vendor_website} />
+                            </div>
+                            <p className="text-muted-foreground text-xs">
+                                Committees see your contact on every menu you list. You can change it later in Settings.
+                            </p>
+                        </fieldset>
                     )}
 
                     <div className="grid gap-2">

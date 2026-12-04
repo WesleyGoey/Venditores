@@ -52,6 +52,7 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'is_vendor' => true,
             'vendor_status' => VendorStatus::Approved,
+            'vendor_contact' => fake()->phoneNumber(),
         ]);
     }
 

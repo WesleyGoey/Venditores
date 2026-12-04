@@ -22,6 +22,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('my-vendors/extract', [OwnVendorController::class, 'extract'])
             ->middleware('throttle:ai-analysis')
             ->name('my-vendors.extract');
+        Route::put('my-vendors/order', [OwnVendorController::class, 'reorder'])->name('my-vendors.reorder');
         Route::patch('my-vendors/{vendor}', [OwnVendorController::class, 'update'])->name('my-vendors.update');
         Route::delete('my-vendors/{vendor}', [OwnVendorController::class, 'destroy'])->name('my-vendors.destroy');
     });

@@ -20,6 +20,9 @@ class ProfileUpdateRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             // Only vendor accounts have a company, and its name is what the navbar shows.
             'company_name' => [Rule::requiredIf($this->user()->is_vendor), Rule::prohibitedIf(! $this->user()->is_vendor), 'nullable', 'string', 'max:255'],
+            // A vendor's contact and link show on every menu it lists.
+            'vendor_contact' => [Rule::requiredIf($this->user()->is_vendor), Rule::prohibitedIf(! $this->user()->is_vendor), 'nullable', 'string', 'max:255'],
+            'vendor_website' => [Rule::prohibitedIf(! $this->user()->is_vendor), 'nullable', 'url:http,https', 'max:255'],
 
             'email' => [
                 'required',
@@ -37,6 +40,6 @@ class ProfileUpdateRequest extends FormRequest
      */
     public function attributes(): array
     {
-        return ['company_name' => 'vendor name'];
+        return ['company_name' => 'vendor name', 'vendor_contact' => 'contact', 'vendor_website' => 'social media or website'];
     }
 }

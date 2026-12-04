@@ -1,8 +1,10 @@
+import CategoryFilter, { ALL_CATEGORIES } from '@/components/category-filter';
 import { RatingSummary } from '@/components/star-rating';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { MenuPrice } from '@/components/vendor-menu';
 import { formatRupiah, formatUnitPrice } from '@/lib/format';
 import { type VendorGroup } from '@/lib/vendor-groups';
 import { type RecommendedVendor } from '@/types';
@@ -14,12 +16,18 @@ interface VendorMenuDialogProps {
     eventId: number;
     vendorNeedId: number;
     vendor: VendorGroup<RecommendedVendor>;
+    /** The category shown first when the dialog opens, such as the one chosen under Other. */
+    initialCategory?: string;
     trigger: ReactNode;
 }
 
-/** Check the menus of one vendor, pick several with how many of each, and add each menu as its own quote. */
-export default function VendorMenuDialog({ eventId, vendorNeedId, vendor, trigger }: VendorMenuDialogProps) {
+/**
+ * Check the menus of one vendor, pick several with how many of each, and add each menu as its own quote.
+ * A vendor with menus in more than one category can be narrowed to one; ticked menus stay ticked while narrowed.
+ */
+export default function VendorMenuDialog({ eventId, vendorNeedId, vendor, initialCategory = ALL_CATEGORIES, trigger }: VendorMenuDialogProps) {
     const [open, setOpen] = useState(false);
+    const [category, setCategory] = useState(initialCategory);
     const [processing, setProcessing] = useState(false);
     const [error, setError] = useState<string | null>(null);
     // Chosen menu id to how many. A menu without a price is still listed in the offer, at no cost.
@@ -28,6 +36,14 @@ export default function VendorMenuDialog({ eventId, vendorNeedId, vendor, trigge
     // Menus that fit this need come first.
     const menus = [...vendor.menus].sort((a, b) => Number(b.matches_need === true) - Number(a.matches_need === true));
     const picked = menus.filter((menu) => menu.id in chosen);
+    // In the same order as the menus, so the categories that fit this need come first.
+    const categories = [...new Set(menus.map((menu) => menu.category))];
+    const shownCategory = categories.includes(category) ? category : ALL_CATEGORIES;
+    const shown = shownCategory === ALL_CATEGORIES ? menus : menus.filter((menu) => menu.category === shownCategory);
+    const counts = Object.fromEntries([
+        [ALL_CATEGORIES, menus.length],
+        ...categories.map((name) => [name, menus.filter((menu) => menu.category === name).length]),
+    ]);
     const lineTotal = (menu: RecommendedVendor) => (menu.price_estimate ?? 0) * Math.max(0, Number(chosen[menu.id] || 0));
     const total = picked.reduce((sum, menu) => sum + lineTotal(menu), 0);
 
@@ -88,6 +104,10 @@ export default function VendorMenuDialog({ eventId, vendorNeedId, vendor, trigge
             onOpenChange={(value) => {
                 setOpen(value);
                 setError(null);
+
+                if (value) {
+                    setCategory(initialCategory);
+                }
             }}
         >
             <DialogTrigger asChild>{trigger}</DialogTrigger>
@@ -97,15 +117,14 @@ export default function VendorMenuDialog({ eventId, vendorNeedId, vendor, trigge
                     <DialogDescription>Tick the menus you want and how many of each. Each menu is added as its own quote.</DialogDescription>
                 </DialogHeader>
 
+                {categories.length > 1 && <CategoryFilter categories={categories} value={shownCategory} onChange={setCategory} counts={counts} />}
+
                 <ul className="divide-foreground/10 border-foreground/10 divide-y border-y">
-                    {menus.map((menu) => {
+                    {shown.map((menu) => {
                         const isChosen = menu.id in chosen;
 
                         return (
-                            <li
-                                key={menu.id}
-                                className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]"
-                            >
+                            <li key={menu.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 gap-y-2 py-3.5">
                                 <Checkbox
                                     id={`menu-${menu.id}`}
                                     checked={isChosen}
@@ -113,16 +132,16 @@ export default function VendorMenuDialog({ eventId, vendorNeedId, vendor, trigge
                                     className="mt-0.5"
                                 />
                                 <label htmlFor={`menu-${menu.id}`} className="min-w-0 cursor-pointer space-y-0.5">
-                                    <span className="block font-medium">{menu.name}</span>
-                                    <span className="text-muted-foreground block text-xs">
-                                        {menu.category} ·{' '}
-                                        {menu.price_estimate !== null ? formatUnitPrice(menu.price_estimate, menu.unit) : 'No price yet'}
+                                    <span className="block leading-snug font-semibold">{menu.name}</span>
+                                    <span className="text-muted-foreground block text-xs">{menu.category}</span>
+                                    {menu.description && <span className="text-foreground/80 block pt-1 text-sm">{menu.description}</span>}
+                                    <span className="block pt-1">
+                                        <RatingSummary rating={menu.rating} count={menu.reviews_count} />
                                     </span>
-                                    {menu.description && <span className="text-muted-foreground block text-sm">{menu.description}</span>}
-                                    <RatingSummary rating={menu.rating} count={menu.reviews_count} />
                                 </label>
+                                <MenuPrice price={menu.price_estimate} unit={menu.unit} />
                                 {isChosen && (
-                                    <div className="col-start-2 flex items-center gap-2 sm:col-start-3 sm:row-start-1">
+                                    <div className="col-span-2 col-start-2 flex items-center gap-2">
                                         <Input
                                             type="number"
                                             min={1}
